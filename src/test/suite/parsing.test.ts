@@ -16,6 +16,7 @@ import {
   getSentences,
   splitLineByPositions,
   stripInlineCode,
+  stripLinkUrls,
 } from "../../parsing";
 
 function buildDocument(lines: vscode.TextLine[]): vscode.TextDocument {
@@ -287,6 +288,68 @@ suite("parsing.ts", () => {
     });
   });
 
+  suite("stripLinkUrls", () => {
+    suite("when the line has no links", () => {
+      const line = getLine("This is a plain sentence.");
+
+      test("returns the line unchanged", () => {
+        assert.equal(stripLinkUrls(line), line);
+      });
+    });
+
+    suite("when the line has one link", () => {
+      const line = getLine("Read the [docs](https://example.com/docs) for more.");
+      const stripped = stripLinkUrls(line);
+
+      test("blanks out the URL but keeps the link text", () => {
+        assert.equal(
+          stripped.text,
+          "Read the [docs]                           for more."
+        );
+      });
+
+      test("keeps the same length as the original line", () => {
+        assert.equal(stripped.text.length, line.text.length);
+      });
+
+      test("keeps the line number and range", () => {
+        assert.equal(stripped.lineNumber, line.lineNumber);
+        assert.equal(stripped.range.start.character, line.range.start.character);
+        assert.equal(stripped.range.end.character, line.range.end.character);
+      });
+    });
+
+    suite("when the line has more than one link", () => {
+      const line = getLine(
+        "See [this](https://a.com) and [that](https://b.com) link."
+      );
+      const stripped = stripLinkUrls(line);
+
+      test("blanks out both URLs", () => {
+        assert.equal(
+          stripped.text,
+          "See [this]                and [that]                link."
+        );
+      });
+    });
+
+    suite("when the line has parentheses that aren't a link URL", () => {
+      const line = getLine("This has (a parenthetical) but no link.");
+
+      test("leaves the line unchanged", () => {
+        assert.equal(stripLinkUrls(line).text, line.text);
+      });
+    });
+
+    suite("when the line has an unclosed link", () => {
+      const line = getLine("This is a broken [link](url with no closing paren.");
+
+      test("leaves the line unchanged", () => {
+        assert.equal(stripLinkUrls(line).text, line.text);
+      });
+    });
+  });
+
   suite("getSentences", () => {
     suite("when each line is a complete sentence", () => {
       const lines = getLinesForDocument([
@@ -450,6 +513,76 @@ suite("parsing.ts", () => {
 
       test("treats the code-only line like a blank line", () => {
         assert.equal(sentences.length, 2);
+      });
+    });
+
+    suite("when there is a heading in the document", () => {
+      const lines = getLinesForDocument([
+        getLine("This is a sentence."),
+        getLine("## A Heading"),
+        getLine("This is another sentence."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("doesn't include the heading in the sentences", () => {
+        assert.equal(sentences.length, 2);
+      });
+
+      test("neither sentence contains the heading's line", () => {
+        const lineNumbers = sentences.flat().map((l) => l.lineNumber);
+        assert(!lineNumbers.includes(1));
+      });
+    });
+
+    suite("when a heading has a level-1 through level-6 marker", () => {
+      test("excludes a level-1 heading", () => {
+        const lines = getLinesForDocument([
+          getLine("# Top Level Heading"),
+          getLine("This is a sentence."),
+        ]);
+        const sentences = getSentences(buildDocument(lines));
+        assert.equal(sentences.length, 1);
+        assert.equal(sentences[0][0].lineNumber, 1);
+      });
+
+      test("excludes a level-6 heading", () => {
+        const lines = getLinesForDocument([
+          getLine("###### Deeply Nested Heading"),
+          getLine("This is a sentence."),
+        ]);
+        const sentences = getSentences(buildDocument(lines));
+        assert.equal(sentences.length, 1);
+        assert.equal(sentences[0][0].lineNumber, 1);
+      });
+    });
+
+    suite("when a line starts with '#' but isn't a heading", () => {
+      const lines = getLinesForDocument([
+        getLine("#hashtag is not a heading."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("still treats it as a normal sentence", () => {
+        assert.equal(sentences.length, 1);
+        assert.equal(sentences[0][0].lineNumber, 0);
+      });
+    });
+
+    suite("when there is a markdown link in a sentence", () => {
+      const lines = getLinesForDocument([
+        getLine("Read the [docs](https://example.com/a.b.c) for more."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("doesn't split the sentence on full stops inside the URL", () => {
+        assert.equal(sentences.length, 1);
+      });
+
+      test("keeps the link text as part of the sentence", () => {
+        assert(sentences[0][0].text.includes("[docs]"));
       });
     });
 

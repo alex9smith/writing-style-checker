@@ -197,6 +197,13 @@ function isBulletedListItem(lineText: string): boolean {
   return /\s*?-\s/.test(lineText);
 }
 
+/** Matches a markdown heading, e.g. "# Heading" or "### Subheading". */
+const HEADING_REGEX = /^#{1,6}\s/;
+
+function isHeadingLine(lineText: string): boolean {
+  return HEADING_REGEX.test(lineText);
+}
+
 /** Matches a single backtick-delimited inline code span, e.g. `` `code` ``. */
 const INLINE_CODE_REGEX = /`[^`]*`/g;
 
@@ -216,6 +223,42 @@ export function stripInlineCode(line: vscode.TextLine): vscode.TextLine {
   }
 
   const strippedText = line.text.replace(INLINE_CODE_REGEX, (match) =>
+    " ".repeat(match.length)
+  );
+
+  if (strippedText === line.text) {
+    return line;
+  }
+
+  return makeLine(
+    line.lineNumber,
+    strippedText,
+    line.range.start.character,
+    line.range.end.character
+  );
+}
+
+/**
+ * Matches the URL part of a markdown link, e.g. the "(https://example.com)"
+ * in "[link text](https://example.com)". The link text itself (in the
+ * square brackets) is left alone, since it's still prose that's worth
+ * checking, but the URL is not.
+ */
+const LINK_URL_REGEX = /(?<=\])\([^)]*\)/g;
+
+/**
+ * Returns a copy of `line` with the URL part of any markdown links
+ * (`[text](url)`) replaced with spaces, so that a URL's contents aren't
+ * picked up by style checks. The link text itself is left untouched.
+ * Replacing with same-length whitespace keeps every other character on the
+ * line at the same position.
+ */
+export function stripLinkUrls(line: vscode.TextLine): vscode.TextLine {
+  if (!line.text.includes("](")) {
+    return line;
+  }
+
+  const strippedText = line.text.replace(LINK_URL_REGEX, (match) =>
     " ".repeat(match.length)
   );
 
@@ -312,8 +355,9 @@ class SentenceBuilder {
  * not start at character position 0. This function updates the `range` of
  * each `TextLine` to be correct.
  *
- * A sentence ends when it reaches a `.`, `!` or `?`, a blank line, the start
- * of a code block or bulleted list, or the end of the document.
+ * A sentence ends when it reaches a `.`, `!` or `?`, a blank line, a
+ * markdown heading, or the start of a code block or bulleted list, or the
+ * end of the document.
  * @param doc text document to split into sentences
  */
 export function getSentences(doc: vscode.TextDocument): Sentence[] {
@@ -336,7 +380,14 @@ export function getSentences(doc: vscode.TextDocument): Sentence[] {
       continue;
     }
 
-    const line = stripInlineCode(rawLine);
+    if (isHeadingLine(rawLine.text)) {
+      // A heading is a title, not prose, so exclude it entirely. It also
+      // ends whatever sentence was in progress.
+      builder.endCurrentSentence();
+      continue;
+    }
+
+    const line = stripLinkUrls(stripInlineCode(rawLine));
 
     if (isBlankLine(line.text)) {
       // A blank line always ends the current sentence.
