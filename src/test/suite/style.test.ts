@@ -105,6 +105,34 @@ suite("style.ts", () => {
         assert.equal(diagnostics[1].range.start.character, 35);
       });
     });
+
+    suite("when a word contains a complex word as a substring", () => {
+      test("does not flag 'department' for containing 'depart'", () => {
+        assert.equal(
+          getComplexWords(getLine("She works in the department")).length,
+          0
+        );
+      });
+
+      test("does not flag 'employee' for containing 'employ'", () => {
+        assert.equal(
+          getComplexWords(getLine("The employee arrived early")).length,
+          0
+        );
+      });
+
+      test("does not flag 'possession' for containing 'possess'", () => {
+        assert.equal(
+          getComplexWords(getLine("It was in her possession")).length,
+          0
+        );
+      });
+
+      test("does not double-flag 'requirement' for also containing 'require'", () => {
+        const diagnostics = getComplexWords(getLine("This is a requirement"));
+        assert.equal(diagnostics.length, 1);
+      });
+    });
   });
 
   suite("getAdverbs", () => {
@@ -214,6 +242,39 @@ suite("style.ts", () => {
       test("has the correct position", () => {
         assert.equal(diagnostics[0].range.start.character, 24);
         assert.equal(diagnostics[0].range.end.character, 31);
+      });
+    });
+
+    suite("when a word contains a qualifying word as a substring", () => {
+      test("does not flag 'justice' for containing 'just'", () => {
+        assert.equal(
+          getQualifyingWords(getLine("We seek justice for everyone")).length,
+          0
+        );
+      });
+
+      test("does not flag 'adjust' for containing 'just'", () => {
+        assert.equal(
+          getQualifyingWords(getLine("Please adjust the settings")).length,
+          0
+        );
+      });
+
+      test("does not flag 'justify' for containing 'just'", () => {
+        assert.equal(
+          getQualifyingWords(getLine("You don't need to justify it")).length,
+          0
+        );
+      });
+    });
+
+    suite("when the line contains a whole-word qualifier next to a similar longer word", () => {
+      const line = getLine("It was just an adjustment, not an injustice");
+      const diagnostics = getQualifyingWords(line);
+
+      test("only flags the whole-word qualifier, not 'adjustment' or 'injustice'", () => {
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].range.start.character, line.text.indexOf("just"));
       });
     });
   });

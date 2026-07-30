@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-import { getRangeOfWholeWord, getRangeOfWord, Sentence } from "./parsing";
+import { getRangeOfWholeWord, Sentence } from "./parsing";
 import {
   ADVERBS,
   COMPLEX_WORDS,
@@ -26,10 +26,11 @@ export function getSuggestions(suggestions: string[]): string {
 export function getComplexWords(line: vscode.TextLine): vscode.Diagnostic[] {
   return Object.keys(COMPLEX_WORDS)
     .map((word) => {
-      if (line.text.includes(word)) {
+      const range = getRangeOfWholeWord(line, word);
+      if (range) {
         const suggestions = COMPLEX_WORDS[word];
         return new vscode.Diagnostic(
-          getRangeOfWord(line, word),
+          range,
           `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
           vscode.DiagnosticSeverity.Information
         );
@@ -60,9 +61,10 @@ export function getAdverbs(line: vscode.TextLine): vscode.Diagnostic[] {
 export function getQualifyingWords(line: vscode.TextLine): vscode.Diagnostic[] {
   return Array.from(QUALIFYING_WORDS.values())
     .map((word) => {
-      if (line.text.includes(word)) {
+      const range = getRangeOfWholeWord(line, word);
+      if (range) {
         return new vscode.Diagnostic(
-          getRangeOfWord(line, word),
+          range,
           "Qualifier. Be bold, don't hedge.",
           vscode.DiagnosticSeverity.Information
         );
