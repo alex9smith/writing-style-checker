@@ -1,5 +1,13 @@
 # Change Log
 
+## 2.3.0
+
+- Find every occurrence of a complex word, adverb or qualifying word in a sentence, not just the first
+- Curate the complex words list: remove an entry that wasn't actually complex, fix a couple of nonsensical suggested replacements, and fix a typo in one of the dictionary keys
+- Remove four conjunctive adverbs ("alternatively", "consequently", "exclusively", "previously") from the adverbs list, since they're already handled by the complex words check with a real suggested replacement
+- Add settings to turn off any of the six style rules individually
+- Add a quick fix for complex words that replaces the flagged text with a suggested alternative
+
 ## 2.2.0
 
 - Detect complex words, adverbs and qualifying words across whole sentences instead of one line at a time, so multi-word phrases split across a line break (e.g. "a number" at the end of one line, "of things" at the start of the next) are no longer missed
