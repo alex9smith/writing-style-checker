@@ -13,6 +13,7 @@ import {
   getQualifyingWords,
   getSuggestions,
 } from "../../style";
+import { stripInlineCode } from "../../parsing";
 
 const SIMPLE_SENTENCE = "This is a simple sentence";
 const HARD_SENTENCE =
@@ -133,6 +134,20 @@ suite("style.ts", () => {
         assert.equal(diagnostics.length, 1);
       });
     });
+
+    suite("when a complex word appears inside an inline code span", () => {
+      test("does not flag it once the code span is stripped", () => {
+        const line = stripInlineCode(
+          getLine("Call `utilize()` to do the work.")
+        );
+        assert.equal(getComplexWords(line).length, 0);
+      });
+
+      test("would otherwise be flagged if the code span weren't stripped", () => {
+        const line = getLine("Call `utilize()` to do the work.");
+        assert.equal(getComplexWords(line).length, 1);
+      });
+    });
   });
 
   suite("getAdverbs", () => {
@@ -216,6 +231,20 @@ suite("style.ts", () => {
         assert.equal(getAdverbs(getLine("We visited Italy in July")).length, 0);
       });
     });
+
+    suite("when an adverb appears inside an inline code span", () => {
+      test("does not flag it once the code span is stripped", () => {
+        const line = stripInlineCode(
+          getLine("Set the flag to `only` allow one connection.")
+        );
+        assert.equal(getAdverbs(line).length, 0);
+      });
+
+      test("would otherwise be flagged if the code span weren't stripped", () => {
+        const line = getLine("Set the flag to `only` allow one connection.");
+        assert.equal(getAdverbs(line).length, 1);
+      });
+    });
   });
 
   suite("getQualifyingWords", () => {
@@ -275,6 +304,20 @@ suite("style.ts", () => {
       test("only flags the whole-word qualifier, not 'adjustment' or 'injustice'", () => {
         assert.equal(diagnostics.length, 1);
         assert.equal(diagnostics[0].range.start.character, line.text.indexOf("just"));
+      });
+    });
+
+    suite("when a qualifying word appears inside an inline code span", () => {
+      test("does not flag it once the code span is stripped", () => {
+        const line = stripInlineCode(
+          getLine("Run the `maybe` flag before deploying.")
+        );
+        assert.equal(getQualifyingWords(line).length, 0);
+      });
+
+      test("would otherwise be flagged if the code span weren't stripped", () => {
+        const line = getLine("Run the `maybe` flag before deploying.");
+        assert.equal(getQualifyingWords(line).length, 1);
       });
     });
   });

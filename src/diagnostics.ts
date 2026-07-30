@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { getSentences } from "./parsing";
+import { getSentences, stripInlineCode } from "./parsing";
 import {
   getAdverbs,
   getComplexWords,
@@ -25,7 +25,7 @@ export function refreshDiagnostics(
 
   // Line-based analysis
   for (let lineIndex = 0; lineIndex < doc.lineCount; lineIndex++) {
-    const line = doc.lineAt(lineIndex);
+    const line = stripInlineCode(doc.lineAt(lineIndex));
     diagnostics.push(
       ...getComplexWords(line),
       ...getAdverbs(line),

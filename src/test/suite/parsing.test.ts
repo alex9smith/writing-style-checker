@@ -15,6 +15,7 @@ import {
   getRangeOfWord,
   getSentences,
   splitLineByPositions,
+  stripInlineCode,
 } from "../../parsing";
 
 function buildDocument(lines: vscode.TextLine[]): vscode.TextDocument {
@@ -240,6 +241,52 @@ suite("parsing.ts", () => {
     });
   });
 
+  suite("stripInlineCode", () => {
+    suite("when the line has no backticks", () => {
+      const line = getLine("This is a plain sentence.");
+
+      test("returns the line unchanged", () => {
+        assert.equal(stripInlineCode(line), line);
+      });
+    });
+
+    suite("when the line has one inline code span", () => {
+      const line = getLine("Call the `doSomething()` function.");
+      const stripped = stripInlineCode(line);
+
+      test("blanks out the contents of the code span", () => {
+        assert.equal(stripped.text, "Call the                 function.");
+      });
+
+      test("keeps the same length as the original line", () => {
+        assert.equal(stripped.text.length, line.text.length);
+      });
+
+      test("keeps the line number and range", () => {
+        assert.equal(stripped.lineNumber, line.lineNumber);
+        assert.equal(stripped.range.start.character, line.range.start.character);
+        assert.equal(stripped.range.end.character, line.range.end.character);
+      });
+    });
+
+    suite("when the line has more than one inline code span", () => {
+      const line = getLine("Use `a.b` and then `c.d` to finish.");
+      const stripped = stripInlineCode(line);
+
+      test("blanks out both spans", () => {
+        assert.equal(stripped.text, "Use       and then       to finish.");
+      });
+    });
+
+    suite("when the line has an unmatched backtick", () => {
+      const line = getLine("This has a stray ` backtick with no pair.");
+
+      test("leaves the line unchanged", () => {
+        assert.equal(stripInlineCode(line).text, line.text);
+      });
+    });
+  });
+
   suite("getSentences", () => {
     suite("when each line is a complete sentence", () => {
       const lines = getLinesForDocument([
@@ -374,6 +421,36 @@ suite("parsing.ts", () => {
           });
         }
       );
+    });
+
+    suite("when there is an inline code span in a sentence", () => {
+      const lines = getLinesForDocument([
+        getLine("Call the `a.b.c()` method to finish."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("doesn't split the sentence on full stops inside the code span", () => {
+        assert.equal(sentences.length, 1);
+      });
+
+      test("the sentence still ends at the real full stop", () => {
+        assert.equal(sentences[0][0].range.end.character, lines[0].text.length);
+      });
+    });
+
+    suite("when a line is entirely an inline code span", () => {
+      const lines = getLinesForDocument([
+        getLine("This is a sentence."),
+        getLine("`entirely.code.here`"),
+        getLine("This is another sentence."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("treats the code-only line like a blank line", () => {
+        assert.equal(sentences.length, 2);
+      });
     });
 
     suite("when there is an empty line in the document", () => {

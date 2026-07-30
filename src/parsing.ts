@@ -144,6 +144,40 @@ function isBulletedListItem(lineText: string): boolean {
   return /\s*?-\s/.test(lineText);
 }
 
+/** Matches a single backtick-delimited inline code span, e.g. `` `code` ``. */
+const INLINE_CODE_REGEX = /`[^`]*`/g;
+
+/**
+ * Returns a copy of `line` with the contents of any inline code spans
+ * (`` `like this` ``) replaced with spaces, so that words inside code
+ * aren't picked up by style checks. Replacing with same-length whitespace
+ * keeps every other character at the same position, so ranges elsewhere on
+ * the line stay correct.
+ *
+ * A stray unmatched backtick (no closing backtick on the line) is left
+ * alone rather than blanking out the rest of the line.
+ */
+export function stripInlineCode(line: vscode.TextLine): vscode.TextLine {
+  if (!line.text.includes("`")) {
+    return line;
+  }
+
+  const strippedText = line.text.replace(INLINE_CODE_REGEX, (match) =>
+    " ".repeat(match.length)
+  );
+
+  if (strippedText === line.text) {
+    return line;
+  }
+
+  return makeLine(
+    line.lineNumber,
+    strippedText,
+    line.range.start.character,
+    line.range.end.character
+  );
+}
+
 /**
  * Tracks the sentence currently being built up across lines and flushes it
  * to the finished `sentences` list whenever a sentence (or several) ends.
@@ -234,9 +268,9 @@ export function getSentences(doc: vscode.TextDocument): Sentence[] {
   let inCodeBlock = false;
 
   for (let lineIndex = 0; lineIndex < doc.lineCount; lineIndex++) {
-    const line = doc.lineAt(lineIndex);
+    const rawLine = doc.lineAt(lineIndex);
 
-    if (isCodeBlockFence(line.text)) {
+    if (isCodeBlockFence(rawLine.text)) {
       inCodeBlock = !inCodeBlock;
       if (inCodeBlock) {
         // Entering a code block ends whatever sentence was in progress.
@@ -248,6 +282,8 @@ export function getSentences(doc: vscode.TextDocument): Sentence[] {
     if (inCodeBlock) {
       continue;
     }
+
+    const line = stripInlineCode(rawLine);
 
     if (isBlankLine(line.text)) {
       // A blank line always ends the current sentence.
