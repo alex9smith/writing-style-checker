@@ -1,5 +1,12 @@
 # Change Log
 
+## 2.2.0
+
+- Detect complex words, adverbs and qualifying words across whole sentences instead of one line at a time, so multi-word phrases split across a line break (e.g. "a number" at the end of one line, "of things" at the start of the next) are no longer missed
+- Ignore markdown headings, so heading text is no longer analyzed as prose
+- Ignore the URL part of markdown links, so a full stop or word inside a link's URL no longer affects sentence detection or triggers diagnostics
+- Add explanations for each style rule to the README
+
 ## 2.1.0
 
 - Curate the adverb list to remove words that aren't actually adverbs (names, nouns, adjectives, verbs and place names that happened to end in "-ly")
