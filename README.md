@@ -47,6 +47,19 @@ Flags hedging words and phrases (like "maybe", "perhaps" or "I think") that weak
 
 Flags sentences that start with a conjunction (like "and", "but" or "because"). Starting a sentence this way is a common sign that it should be joined to the sentence before it, or restructured.
 
+## Settings
+
+Every rule can be turned off individually in your VS Code settings, under the `writingStyleChecker` namespace:
+
+| Setting | Default | Turns off |
+| --- | --- | --- |
+| `writingStyleChecker.enableSentenceComplexity` | `true` | Sentence complexity |
+| `writingStyleChecker.enablePassiveVoice` | `true` | Passive voice |
+| `writingStyleChecker.enableComplexWords` | `true` | Complex words |
+| `writingStyleChecker.enableAdverbs` | `true` | Adverbs |
+| `writingStyleChecker.enableQualifyingWords` | `true` | Qualifying words |
+| `writingStyleChecker.enableConjunctionsAtStart` | `true` | Conjunctions at the start of sentences |
+
 ## Developing the extension
 
 Pull requests are very welcome. Please include unit tests for any new features.

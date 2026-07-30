@@ -29,7 +29,42 @@
         "command": "writing-style-checker.helloWorld",
         "title": "Hello World"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Writing Style Checker",
+      "properties": {
+        "writingStyleChecker.enableSentenceComplexity": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag hard-to-read sentences based on sentence and word length."
+        },
+        "writingStyleChecker.enablePassiveVoice": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag passive voice constructions."
+        },
+        "writingStyleChecker.enableComplexWords": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag long or formal words and phrases that have a simpler equivalent."
+        },
+        "writingStyleChecker.enableAdverbs": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag adverbs."
+        },
+        "writingStyleChecker.enableQualifyingWords": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag hedging words and phrases that weaken a statement."
+        },
+        "writingStyleChecker.enableConjunctionsAtStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag sentences that start with a conjunction."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
