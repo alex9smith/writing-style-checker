@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-import { getRangeOfWholeWordInSentence, Sentence } from "./parsing";
+import { getRangesOfWholeWordInSentence, Sentence } from "./parsing";
 import {
   ADVERBS,
   COMPLEX_WORDS,
@@ -25,55 +25,43 @@ export function getSuggestions(suggestions: string[]): string {
 }
 
 export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
-  return Object.keys(COMPLEX_WORDS)
-    .map((word) => {
-      const range = getRangeOfWholeWordInSentence(sentence, word);
-      if (range) {
-        const suggestions = COMPLEX_WORDS[word];
-        return new vscode.Diagnostic(
+  return Object.keys(COMPLEX_WORDS).flatMap((word) => {
+    const suggestions = COMPLEX_WORDS[word];
+    return getRangesOfWholeWordInSentence(sentence, word).map(
+      (range) =>
+        new vscode.Diagnostic(
           range,
           `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
           vscode.DiagnosticSeverity.Information
-        );
-      }
-    })
-    .filter((e) => {
-      return e !== undefined;
-    }) as vscode.Diagnostic[];
+        )
+    );
+  });
 }
 
 export function getAdverbs(sentence: Sentence): vscode.Diagnostic[] {
-  return Array.from(ADVERBS.values())
-    .map((word) => {
-      const range = getRangeOfWholeWordInSentence(sentence, word);
-      if (range) {
-        return new vscode.Diagnostic(
+  return Array.from(ADVERBS.values()).flatMap((word) => {
+    return getRangesOfWholeWordInSentence(sentence, word).map(
+      (range) =>
+        new vscode.Diagnostic(
           range,
           "Adverb. Use a forceful verb instead.",
           vscode.DiagnosticSeverity.Information
-        );
-      }
-    })
-    .filter((e) => {
-      return e !== undefined;
-    }) as vscode.Diagnostic[];
+        )
+    );
+  });
 }
 
 export function getQualifyingWords(sentence: Sentence): vscode.Diagnostic[] {
-  return Array.from(QUALIFYING_WORDS.values())
-    .map((word) => {
-      const range = getRangeOfWholeWordInSentence(sentence, word);
-      if (range) {
-        return new vscode.Diagnostic(
+  return Array.from(QUALIFYING_WORDS.values()).flatMap((word) => {
+    return getRangesOfWholeWordInSentence(sentence, word).map(
+      (range) =>
+        new vscode.Diagnostic(
           range,
           "Qualifier. Be bold, don't hedge.",
           vscode.DiagnosticSeverity.Information
-        );
-      }
-    })
-    .filter((e) => {
-      return e !== undefined;
-    }) as vscode.Diagnostic[];
+        )
+    );
+  });
 }
 
 export function calculateSentenceScore(sentence: Sentence): number {

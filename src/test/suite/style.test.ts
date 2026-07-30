@@ -109,6 +109,28 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when the same complex word appears twice in a sentence", () => {
+      const sentence = [
+        getLine("Utilize the tool, then utilize the other tool too."),
+      ];
+      const diagnostics = getComplexWords(sentence);
+
+      test("flags both occurrences", () => {
+        assert.equal(diagnostics.length, 2);
+      });
+
+      test("has correct positions for both", () => {
+        assert.equal(
+          diagnostics[0].range.start.character,
+          sentence[0].text.indexOf("Utilize")
+        );
+        assert.equal(
+          diagnostics[1].range.start.character,
+          sentence[0].text.indexOf("utilize", sentence[0].text.indexOf("Utilize") + 1)
+        );
+      });
+    });
+
     suite("when a complex phrase spans two lines", () => {
       const sentence = getLinesForDocument([
         getLine("This uses a number"),
@@ -198,6 +220,28 @@ suite("style.ts", () => {
       test("has the correct position", () => {
         assert.equal(diagnostics[0].range.start.character, 21);
         assert.equal(diagnostics[0].range.end.character, 34);
+      });
+    });
+
+    suite("when the same adverb appears twice in a sentence", () => {
+      const sentence = [
+        getLine("She usually arrives late, but he usually arrives early."),
+      ];
+      const diagnostics = getAdverbs(sentence);
+
+      test("flags both occurrences of 'usually'", () => {
+        const usuallyDiagnostics = diagnostics.filter(
+          (d) => d.message === "Adverb. Use a forceful verb instead."
+        );
+        assert(usuallyDiagnostics.length >= 2);
+      });
+
+      test("has correct positions for both occurrences", () => {
+        const first = sentence[0].text.indexOf("usually");
+        const second = sentence[0].text.indexOf("usually", first + 1);
+        const startCharacters = diagnostics.map((d) => d.range.start.character);
+        assert(startCharacters.includes(first));
+        assert(startCharacters.includes(second));
       });
     });
 
@@ -310,6 +354,24 @@ suite("style.ts", () => {
       test("has the correct position", () => {
         assert.equal(diagnostics[0].range.start.character, 24);
         assert.equal(diagnostics[0].range.end.character, 31);
+      });
+    });
+
+    suite("when the same qualifying word appears twice in a sentence", () => {
+      const sentence = [
+        getLine("Maybe we should go, or maybe we should stay."),
+      ];
+      const diagnostics = getQualifyingWords(sentence);
+
+      test("flags both occurrences", () => {
+        assert.equal(diagnostics.length, 2);
+      });
+
+      test("has correct positions for both", () => {
+        const first = sentence[0].text.toLowerCase().indexOf("maybe");
+        const second = sentence[0].text.toLowerCase().indexOf("maybe", first + 1);
+        assert.equal(diagnostics[0].range.start.character, first);
+        assert.equal(diagnostics[1].range.start.character, second);
       });
     });
 

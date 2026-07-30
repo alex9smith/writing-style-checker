@@ -112,20 +112,20 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Finds the range of the first whole-word match of `word` across a whole
+ * Finds the ranges of every whole-word match of `word` across a whole
  * sentence, which may span multiple lines. Lines are joined with a single
  * space (matching how sentence text is joined elsewhere, e.g. in
  * calculateSentenceScore) so that a phrase split across a line break, like
  * "a number" at the end of one line and "of things" at the start of the
  * next, is still found as "a number of".
  *
- * Returns `undefined` if `word` doesn't occur as a whole word anywhere in
- * the sentence.
+ * Returns an empty array if `word` doesn't occur as a whole word anywhere
+ * in the sentence.
  */
-export function getRangeOfWholeWordInSentence(
+export function getRangesOfWholeWordInSentence(
   sentence: Sentence,
   word: string
-): vscode.Range | undefined {
+): vscode.Range[] {
   const joiner = " ";
   let sentenceText = "";
   // For each line, the offset in `sentenceText` where that line's text
@@ -140,20 +140,21 @@ export function getRangeOfWholeWordInSentence(
     }
   });
 
-  const match = new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").exec(
-    sentenceText
-  );
-  if (!match || match.index === undefined) {
-    return undefined;
+  const wordRegex = new RegExp(`\\b${escapeRegExp(word)}\\b`, "gi");
+  const ranges: vscode.Range[] = [];
+
+  for (const match of sentenceText.matchAll(wordRegex)) {
+    if (match.index === undefined) {
+      continue;
+    }
+    const start = toDocumentPosition(lineStarts, match.index);
+    const end = toDocumentPosition(lineStarts, match.index + match[0].length);
+    if (start && end) {
+      ranges.push(new vscode.Range(start, end));
+    }
   }
 
-  const start = toDocumentPosition(lineStarts, match.index);
-  const end = toDocumentPosition(lineStarts, match.index + match[0].length);
-  if (!start || !end) {
-    return undefined;
-  }
-
-  return new vscode.Range(start, end);
+  return ranges;
 }
 
 /**
