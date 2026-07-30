@@ -16,7 +16,7 @@ It checks for:
 
 ## Installation
 
-Install from the (VSCode Marketplace)[https://marketplace.visualstudio.com/items?itemName=alex9smith.writing-style-checker].
+Install from the [VSCode Marketplace](https://marketplace.visualstudio.com/items?itemName=alex9smith.writing-style-checker).
 
 ## Known issues
 
