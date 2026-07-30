@@ -6,6 +6,10 @@
 		"lib": [
 			"ES2020"
 		],
+		"types": [
+			"node"
+		],
+		"esModuleInterop": true,
 		"sourceMap": true,
 		"rootDir": "src",
 		"strict": true   /* enable all strict type-checking options */
