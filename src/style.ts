@@ -5,6 +5,7 @@ import {
   ADVERBS,
   COMPLEX_WORDS,
   CONJUNCTIONS,
+  NON_VERB_ED_WORDS,
   PASSIVE_PRE_WORDS,
   QUALIFYING_WORDS,
 } from "./constants";
@@ -171,7 +172,12 @@ export function getPassiveLanguage(sentence: Sentence): vscode.Diagnostic[] {
             );
           }
 
-          if (nextWord.replace(/[^a-z0-9.]/gi, "").endsWith("ed")) {
+          if (
+            nextWord.replace(/[^a-z0-9.]/gi, "").endsWith("ed") &&
+            !NON_VERB_ED_WORDS.has(
+              nextWord.replace(/[^a-z0-9]/gi, "").toLowerCase()
+            )
+          ) {
             diagnostics.push(
               new vscode.Diagnostic(
                 new vscode.Range(wordPosition, nextWordPosition),

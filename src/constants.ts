@@ -295,6 +295,31 @@ export const PASSIVE_PRE_WORDS: Set<string> = new Set([
   "being",
 ]);
 
+/**
+ * Common words that end in "-ed" but aren't past-participle verbs, so they
+ * shouldn't be treated as a sign of passive voice (e.g. "the car is red",
+ * not "the car is [verb]ed").
+ */
+export const NON_VERB_ED_WORDS: Set<string> = new Set([
+  "aged",
+  "bed",
+  "beloved",
+  "blessed",
+  "crooked",
+  "dogged",
+  "jagged",
+  "learned",
+  "naked",
+  "ragged",
+  "red",
+  "rugged",
+  "sacred",
+  "sated",
+  "shed",
+  "wicked",
+  "wretched",
+]);
+
 export const CONJUNCTIONS: Set<string> = new Set([
   "for",
   "and",

@@ -396,6 +396,31 @@ suite("style.ts", () => {
         assert.equal(diagnostics[1].range.start.character, 26);
       });
     });
+
+    suite("when a word after a passive pre-word ends in '-ed' but isn't a verb", () => {
+      test("does not flag 'is red' as passive voice", () => {
+        const sentence = [getLine("The car is red")];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
+      });
+
+      test("does not flag 'was naked' as passive voice", () => {
+        const sentence = [getLine("The room was naked")];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
+      });
+
+      test("does not flag 'were wicked' as passive voice", () => {
+        const sentence = [getLine("Their plans were wicked")];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
+      });
+
+      test("still flags genuine passive voice in the same sentence", () => {
+        const sentence = [
+          getLine("The wall is red and this sentence should be marked for passive language."),
+        ];
+        const diagnostics = getPassiveLanguage(sentence);
+        assert.equal(diagnostics.length, 1);
+      });
+    });
   });
 
   suite("getConjunctionAtStart", () => {
