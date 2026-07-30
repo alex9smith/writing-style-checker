@@ -18,13 +18,8 @@ It checks for:
 
 Install from the [VSCode Marketplace](https://marketplace.visualstudio.com/items?itemName=alex9smith.writing-style-checker).
 
-## Known issues
-
-- Doesn't detect multi-word complex phrases that span multiple lines
-
 ## To do
 
-- Refactor line level checks to use sentences
 - Ignore markdown headings & links
 - Add explanations for style rules to README
 
