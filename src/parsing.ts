@@ -104,6 +104,34 @@ export function getRangeOfWord(
   );
 }
 
+/**
+ * Escapes a string for safe use inside a regular expression.
+ */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Finds the range of the first whole-word match of `word` in `line`, or
+ * `undefined` if it doesn't occur as a whole word. This avoids matching
+ * `word` as a substring of a longer word (e.g. "ally" inside "Sally").
+ */
+export function getRangeOfWholeWord(
+  line: vscode.TextLine,
+  word: string
+): vscode.Range | undefined {
+  const match = new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").exec(
+    line.text
+  );
+  if (!match || match.index === undefined) {
+    return undefined;
+  }
+  return new vscode.Range(
+    new vscode.Position(line.lineNumber, match.index),
+    new vscode.Position(line.lineNumber, match.index + match[0].length)
+  );
+}
+
 function isCodeBlockFence(lineText: string): boolean {
   return lineText.startsWith("```");
 }

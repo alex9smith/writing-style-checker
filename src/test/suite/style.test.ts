@@ -133,6 +133,30 @@ suite("style.ts", () => {
         assert.equal(diagnostics[0].range.end.character, 34);
       });
     });
+
+    suite("when a word contains an adverb as a substring", () => {
+      test("does not flag 'naturally' for containing 'ally'", () => {
+        assert.equal(getAdverbs(getLine("She spoke naturally")).length, 0);
+      });
+
+      test("does not flag 'really' for containing 'ally'", () => {
+        assert.equal(getAdverbs(getLine("It was really good")).length, 0);
+      });
+
+      test("does not flag 'ballyhoo' for containing 'ally'", () => {
+        assert.equal(getAdverbs(getLine("There was a lot of ballyhoo")).length, 0);
+      });
+    });
+
+    suite("when the line contains a whole-word adverb next to a similar longer word", () => {
+      const line = getLine("She spoke naturally and usually made sense");
+      const diagnostics = getAdverbs(line);
+
+      test("only flags the whole-word adverb, not 'naturally'", () => {
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].range.start.character, line.text.indexOf("usually"));
+      });
+    });
   });
 
   suite("getQualifyingWords", () => {

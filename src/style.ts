@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-import { getRangeOfWord, Sentence } from "./parsing";
+import { getRangeOfWholeWord, getRangeOfWord, Sentence } from "./parsing";
 import {
   ADVERBS,
   COMPLEX_WORDS,
@@ -43,9 +43,10 @@ export function getComplexWords(line: vscode.TextLine): vscode.Diagnostic[] {
 export function getAdverbs(line: vscode.TextLine): vscode.Diagnostic[] {
   return Array.from(ADVERBS.values())
     .map((word) => {
-      if (line.text.includes(word)) {
+      const range = getRangeOfWholeWord(line, word);
+      if (range) {
         return new vscode.Diagnostic(
-          getRangeOfWord(line, word),
+          range,
           "Adverb. Use a forceful verb instead.",
           vscode.DiagnosticSeverity.Information
         );
