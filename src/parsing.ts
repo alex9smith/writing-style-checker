@@ -1,85 +1,96 @@
 export type Sentence = vscode.TextLine[];
 import * as vscode from "vscode";
 
+/** Punctuation marks that terminate a sentence. */
+const SENTENCE_END_REGEX = /[.!?]/g;
+
+/**
+ * Finds the positions of every sentence-ending punctuation mark (`.`, `!` or
+ * `?`) in a line.
+ * @param line the line to search
+ * @param offset the character offset to add to each position, used when
+ * searching a substring of the original line
+ */
 export function findSentenceEnds(
   line: vscode.TextLine,
   offset: number
 ): vscode.Position[] {
-  if (line && line.text.includes(".")) {
-    const index = line.text.indexOf(".");
-    const ends: vscode.Position[] = [];
-
-    ends.push(new vscode.Position(line.lineNumber, offset + index));
-
-    if (index === line.text.length - 1) {
-      // The sentence is the whole line
-      return ends;
-    } else {
-      // The next sentence starts on this line as well
-      const rangeRest = new vscode.Range(
-        new vscode.Position(line.lineNumber, offset + index + 1),
-        new vscode.Position(line.lineNumber, offset + line.text.length)
-      );
-
-      const restOfLine: vscode.TextLine = {
-        lineNumber: line.lineNumber,
-        text: line.text.substring(index + 1),
-        range: rangeRest,
-        rangeIncludingLineBreak: rangeRest,
-        firstNonWhitespaceCharacterIndex: 0,
-        isEmptyOrWhitespace: false,
-      };
-
-      return [...ends, ...findSentenceEnds(restOfLine, index + 1)];
-    }
-  } else {
+  if (!line) {
     return [];
   }
+
+  const ends: vscode.Position[] = [];
+  const matches = line.text.matchAll(SENTENCE_END_REGEX);
+  for (const match of matches) {
+    if (match.index !== undefined) {
+      ends.push(new vscode.Position(line.lineNumber, offset + match.index));
+    }
+  }
+  return ends;
 }
 
+function makeLine(
+  lineNumber: number,
+  text: string,
+  startCharacter: number,
+  endCharacter: number
+): vscode.TextLine {
+  const range = new vscode.Range(
+    new vscode.Position(lineNumber, startCharacter),
+    new vscode.Position(lineNumber, endCharacter)
+  );
+  return {
+    lineNumber,
+    text,
+    range,
+    rangeIncludingLineBreak: range,
+    firstNonWhitespaceCharacterIndex: 0,
+    isEmptyOrWhitespace: false,
+  };
+}
+
+/**
+ * Splits a line into multiple lines at the given positions. Each position
+ * marks a sentence-ending character, so the split happens immediately after
+ * it. Positions are absolute character offsets within the original line.
+ * @param line the line to split
+ * @param positions positions to split the line on, in ascending order
+ */
 export function splitLineByPositions(
   line: vscode.TextLine,
   positions: vscode.Position[]
 ): vscode.TextLine[] {
   if (positions.length === 0) {
     return [line];
-  } else {
-    const splitPoint = positions[0].character;
-    const firstRange = new vscode.Range(
-      new vscode.Position(line.lineNumber, line.range.start.character),
-      new vscode.Position(line.lineNumber, splitPoint)
-    );
-    const firstLine: vscode.TextLine = {
-      lineNumber: line.lineNumber,
-      text: line.text.substring(0, splitPoint + 1),
-      range: firstRange,
-      rangeIncludingLineBreak: firstRange,
-      firstNonWhitespaceCharacterIndex: 0,
-      isEmptyOrWhitespace: false,
-    };
-
-    const remainingRange = new vscode.Range(
-      new vscode.Position(line.lineNumber, splitPoint + 1),
-      new vscode.Position(line.lineNumber, line.range.end.character)
-    );
-    const remainingLine: vscode.TextLine = {
-      lineNumber: line.lineNumber,
-      text: line.text.substring(splitPoint + 1),
-      range: remainingRange,
-      rangeIncludingLineBreak: remainingRange,
-      firstNonWhitespaceCharacterIndex: 0,
-      isEmptyOrWhitespace: false,
-    };
-
-    if (remainingLine.text !== "") {
-      return [
-        firstLine,
-        ...splitLineByPositions(remainingLine, positions.slice(1)),
-      ];
-    } else {
-      return [firstLine];
-    }
   }
+
+  const lineStart = line.range.start.character;
+  const splitPoint = positions[0].character;
+  const relativeSplitPoint = splitPoint - lineStart;
+
+  const firstLine = makeLine(
+    line.lineNumber,
+    line.text.substring(0, relativeSplitPoint + 1),
+    lineStart,
+    splitPoint
+  );
+
+  const remainingText = line.text.substring(relativeSplitPoint + 1);
+  if (remainingText === "") {
+    return [firstLine];
+  }
+
+  const remainingLine = makeLine(
+    line.lineNumber,
+    remainingText,
+    splitPoint + 1,
+    line.range.end.character
+  );
+
+  return [
+    firstLine,
+    ...splitLineByPositions(remainingLine, positions.slice(1)),
+  ];
 }
 
 export function getRangeOfWord(
@@ -93,118 +104,144 @@ export function getRangeOfWord(
   );
 }
 
+function isCodeBlockFence(lineText: string): boolean {
+  return lineText.startsWith("```");
+}
+
+function isBlankLine(lineText: string): boolean {
+  return lineText.trim() === "";
+}
+
+function isBulletedListItem(lineText: string): boolean {
+  return /\s*?-\s/.test(lineText);
+}
+
+/**
+ * Tracks the sentence currently being built up across lines and flushes it
+ * to the finished `sentences` list whenever a sentence (or several) ends.
+ */
+class SentenceBuilder {
+  private sentences: Sentence[] = [];
+  private current: Sentence = [];
+
+  /** Add a line that doesn't end any sentence to the current sentence. */
+  addLine(line: vscode.TextLine): void {
+    this.current.push(line);
+  }
+
+  /** Add a line that is a complete sentence in its own right. */
+  addStandaloneSentence(line: vscode.TextLine): void {
+    this.endCurrentSentence();
+    this.sentences.push([line]);
+  }
+
+  /**
+   * Given a line, split it into the parts of sentences it contains and
+   * distribute them: anything before the first end completes the current
+   * sentence, everything fully contained between ends becomes its own
+   * sentence, and anything after the last end starts the next sentence.
+   */
+  addLineWithEnds(line: vscode.TextLine, ends: vscode.Position[]): void {
+    const parts = splitLineByPositions(line, ends);
+
+    if (parts.length === 1) {
+      // The only sentence end is at the very end of the line.
+      this.current.push(line);
+      this.endCurrentSentence();
+      return;
+    }
+
+    // The first part completes whatever sentence was already in progress.
+    const first = parts.shift();
+    if (first) {
+      this.current.push(first);
+    }
+    this.endCurrentSentence();
+
+    // The last part may be a complete sentence, or may carry on to the next
+    // line if it doesn't end in sentence-ending punctuation itself.
+    const lastPartEndsHere =
+      parts.length > 0 &&
+      findSentenceEnds(parts[parts.length - 1], 0).length > 0;
+
+    if (!lastPartEndsHere) {
+      const last = parts.pop();
+      parts.forEach((part) => this.sentences.push([part]));
+      if (last) {
+        this.current.push(last);
+      }
+    } else {
+      parts.forEach((part) => this.sentences.push([part]));
+    }
+  }
+
+  /** Push the in-progress sentence (if any) and start a new one. */
+  endCurrentSentence(): void {
+    if (this.current.length !== 0) {
+      this.sentences.push(this.current);
+      this.current = [];
+    }
+  }
+
+  finish(): Sentence[] {
+    this.endCurrentSentence();
+    return this.sentences
+      .filter((sentence) => sentence.length !== 0)
+      .map((sentence) => sentence.filter((line) => line && line.text.length !== 0));
+  }
+}
+
 /**
  * Splits the document into sentences which are an array of `TextLine`s.
  * Sentences may span multiple lines and the first line of a sentence may
  * not start at character position 0. This function updates the `range` of
  * each `TextLine` to be correct.
+ *
+ * A sentence ends when it reaches a `.`, `!` or `?`, a blank line, the start
+ * of a code block or bulleted list, or the end of the document.
  * @param doc text document to split into sentences
  */
 export function getSentences(doc: vscode.TextDocument): Sentence[] {
-  const sentences: Sentence[] = [];
-  let currentSentence: Sentence = [];
-
+  const builder = new SentenceBuilder();
   let inCodeBlock = false;
 
   for (let lineIndex = 0; lineIndex < doc.lineCount; lineIndex++) {
-    let endSentenceAtEndOfLine = false;
     const line = doc.lineAt(lineIndex);
-    if (line.text.startsWith("```")) {
+
+    if (isCodeBlockFence(line.text)) {
       inCodeBlock = !inCodeBlock;
-      // End the current sentence when a code block starts
-      if (inCodeBlock && currentSentence.length !== 0) {
-        sentences.push(currentSentence);
-        currentSentence = [];
+      if (inCodeBlock) {
+        // Entering a code block ends whatever sentence was in progress.
+        builder.endCurrentSentence();
       }
+      continue;
     }
+
     if (inCodeBlock) {
       continue;
     }
-    if (line.text.trim() === "") {
-      // Treat an empty line as the end of a sentence
-      sentences.push(currentSentence);
-      currentSentence = [];
+
+    if (isBlankLine(line.text)) {
+      // A blank line always ends the current sentence.
+      builder.endCurrentSentence();
       continue;
     }
-    if (line.text.match(/\s*?-\s/g)) {
-      // This line is part of a bulleted list. Treat each line in the list
-      // as a separate sentence
-      if (currentSentence.length !== 0) {
-        sentences.push(currentSentence);
-      }
-      sentences.push([line]);
-      currentSentence = [];
+
+    if (isBulletedListItem(line.text)) {
+      // Treat each line in a bulleted list as its own sentence.
+      builder.addStandaloneSentence(line);
       continue;
     }
+
     const ends = findSentenceEnds(line, 0);
     if (ends.length === 0) {
-      // The sentence doesn't end on this line, so the line's still part of the current sentence
-      currentSentence.push(line);
+      builder.addLine(line);
     } else {
-      // The sentence does end on this line
-      const lineSentences = splitLineByPositions(line, ends);
-      if (lineSentences.length === 1) {
-        // The sentence ends at the end of this line
-        currentSentence.push(line);
-        sentences.push(currentSentence);
-        currentSentence = [];
-        continue;
-      }
-      if (ends.length === 1) {
-        // This line contains the end of one sentence and the start of the next.
-        // Finish the current sentence and start a new one.
-        currentSentence.push(lineSentences[0]);
-        sentences.push(currentSentence);
-        currentSentence = [];
-        currentSentence.push(lineSentences[1]);
-      } else {
-        // This line contains the end of one sentence, at least one more complete
-        // sentence and possibly the start of another.
-
-        // Complete the current sentence and start a new one.
-        const first = lineSentences.shift();
-        if (first) {
-          currentSentence.push(first);
-        }
-        sentences.push(currentSentence);
-        currentSentence = [];
-
-        if (findSentenceEnds(lineSentences.slice(-1)[0], 0).length === 0) {
-          // The last sentence on this line carries on to the next line
-          // Push all the complete sentences on the line to `sentences` and
-          // start the next sentence.
-          const last = lineSentences.pop();
-          lineSentences.forEach((s) => {
-            sentences.push([s]);
-          });
-          if (last) {
-            currentSentence.push(last);
-          }
-        } else {
-          // The last sentence on this line finishes at the end of this line
-          // All items in `lineSentences` are complete sentences so save them all
-          // to `sentences`.
-          lineSentences.forEach((s) => {
-            sentences.push([s]);
-          });
-        }
-      }
+      builder.addLineWithEnds(line, ends);
     }
   }
 
-  // Filter out any empty sentences
-  return sentences
-    .filter((s) => {
-      return s.length !== 0;
-    })
-    .map((s) => {
-      // Filter out any empty lines
-      return s.filter((l) => {
-        if (l) {
-          return l.text.length !== 0;
-        } else {
-          return false;
-        }
-      });
-    });
+  // The document may end mid-sentence (no trailing full stop, blank line,
+  // etc). Flush whatever's left so it isn't silently dropped.
+  return builder.finish();
 }

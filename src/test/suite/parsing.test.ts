@@ -108,6 +108,38 @@ suite("parsing.ts", () => {
         );
       });
     });
+
+    suite("when the sentence ends with an exclamation mark", () => {
+      const line = getLine("this is exciting!");
+      const ends = findSentenceEnds(line, 0);
+
+      test("it finds the end", () => {
+        assert.equal(ends.length, 1);
+        assert.equal(ends[0].character, line.text.indexOf("!"));
+      });
+    });
+
+    suite("when the sentence ends with a question mark", () => {
+      const line = getLine("is this a question?");
+      const ends = findSentenceEnds(line, 0);
+
+      test("it finds the end", () => {
+        assert.equal(ends.length, 1);
+        assert.equal(ends[0].character, line.text.indexOf("?"));
+      });
+    });
+
+    suite("when a line mixes full stops, exclamation and question marks", () => {
+      const line = getLine("Is this a question? Yes! It is.");
+      const ends = findSentenceEnds(line, 0);
+
+      test("it finds all three ends", () => {
+        assert.equal(ends.length, 3);
+        assert.equal(ends[0].character, line.text.indexOf("?"));
+        assert.equal(ends[1].character, line.text.indexOf("!"));
+        assert.equal(ends[2].character, line.text.indexOf("."));
+      });
+    });
   });
 
   suite("splitLineByPosition", () => {
@@ -166,6 +198,24 @@ suite("parsing.ts", () => {
             return l.lineNumber === line.lineNumber;
           })
         );
+      });
+
+      test("each split line contains the correct text", () => {
+        assert.equal(split[0].text, "this is a line.");
+        assert.equal(split[1].text, " It has a sentence end in it.");
+        assert.equal(split[2].text, " It also has another");
+      });
+
+      test("each split line's range matches its text position in the original line", () => {
+        split.forEach((l) => {
+          assert.equal(
+            SENTENCE_WITH_TWO_ENDS.substring(
+              l.range.start.character,
+              l.range.end.character
+            ),
+            l.text.endsWith(".") ? l.text.slice(0, -1) : l.text
+          );
+        });
       });
     });
   });
@@ -358,5 +408,74 @@ suite("parsing.ts", () => {
         assert.equal(sentences.length, 4);
       });
     });
+
+    suite("when a sentence ends with an exclamation mark", () => {
+      const lines = getLinesForDocument([getLine("This is exciting!")]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("returns one sentence", () => {
+        assert.equal(sentences.length, 1);
+      });
+    });
+
+    suite("when a sentence ends with a question mark", () => {
+      const lines = getLinesForDocument([getLine("Is this a question?")]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("returns one sentence", () => {
+        assert.equal(sentences.length, 1);
+      });
+    });
+
+    suite("when different sentence endings are mixed in one line", () => {
+      const lines = getLinesForDocument([
+        getLine("Is this a question? Yes! It certainly is."),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("returns three sentences", () => {
+        assert.equal(sentences.length, 3);
+      });
+
+      test("none of the sentences overlap", () => {
+        const flat = sentences.flat();
+        assert(flat[0].range.end.character < flat[1].range.start.character);
+        assert(flat[1].range.end.character < flat[2].range.start.character);
+      });
+    });
+
+    suite("when the document ends without a sentence-ending character", () => {
+      const lines = getLinesForDocument([
+        getLine("This is a complete sentence."),
+        getLine("This last sentence has no full stop"),
+      ]);
+      const document = buildDocument(lines);
+      const sentences = getSentences(document);
+
+      test("still includes the last sentence", () => {
+        assert.equal(sentences.length, 2);
+        assert.equal(sentences[1][0].lineNumber, 1);
+      });
+    });
+
+    suite(
+      "when the document ends mid-sentence across multiple lines",
+      () => {
+        const lines = getLinesForDocument([
+          getLine("This sentence starts here"),
+          getLine("and carries on to the last line"),
+        ]);
+        const document = buildDocument(lines);
+        const sentences = getSentences(document);
+
+        test("returns one sentence containing both lines", () => {
+          assert.equal(sentences.length, 1);
+          assert.equal(sentences[0].length, 2);
+        });
+      }
+    );
   });
 });
