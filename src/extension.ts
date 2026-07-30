@@ -3,6 +3,7 @@
 import * as vscode from "vscode";
 
 import { subscribeToDocumentChanges } from "./diagnostics";
+import { ComplexWordCodeActionProvider } from "./codeActions";
 
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
@@ -15,6 +16,18 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(collection);
 
   subscribeToDocumentChanges(context, collection);
+
+  // Register the quick fix provider for complex words
+  context.subscriptions.push(
+    vscode.languages.registerCodeActionsProvider(
+      "markdown",
+      new ComplexWordCodeActionProvider(),
+      {
+        providedCodeActionKinds:
+          ComplexWordCodeActionProvider.providedCodeActionKinds,
+      }
+    )
+  );
 }
 
 // This method is called when your extension is deactivated

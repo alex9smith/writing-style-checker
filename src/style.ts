@@ -27,14 +27,18 @@ export function getSuggestions(suggestions: string[]): string {
 export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
   return Object.keys(COMPLEX_WORDS).flatMap((word) => {
     const suggestions = COMPLEX_WORDS[word];
-    return getRangesOfWholeWordInSentence(sentence, word).map(
-      (range) =>
-        new vscode.Diagnostic(
-          range,
-          `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
-          vscode.DiagnosticSeverity.Information
-        )
-    );
+    return getRangesOfWholeWordInSentence(sentence, word).map((range) => {
+      const diagnostic = new vscode.Diagnostic(
+        range,
+        `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
+        vscode.DiagnosticSeverity.Information
+      );
+      // Record which dictionary entry matched so a code action can look up
+      // its suggested replacements without re-parsing the message text.
+      diagnostic.code = word;
+      diagnostic.source = "writing-style-checker";
+      return diagnostic;
+    });
   });
 }
 
