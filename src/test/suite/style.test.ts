@@ -63,15 +63,15 @@ suite("style.ts", () => {
   suite("getComplexWords", () => {
     suite("when there are no complex words", () => {
       test("returns an empty array", () => {
-        const line = getLine("hello there");
-        const diagnostics = getComplexWords(line);
+        const sentence = [getLine("hello there")];
+        const diagnostics = getComplexWords(sentence);
         assert.equal(diagnostics.length, 0);
       });
     });
 
     suite("when there is one complex word", () => {
-      const line = getLine("here's a number of words");
-      const diagnostics = getComplexWords(line);
+      const sentence = [getLine("here's a number of words")];
+      const diagnostics = getComplexWords(sentence);
 
       test("returns an array with one element", () => {
         assert.equal(diagnostics.length, 1);
@@ -92,10 +92,12 @@ suite("style.ts", () => {
     });
 
     suite("when there are two complex words", () => {
-      const line = getLine(
-        "a line with a number of words that at this time are too complex"
-      );
-      const diagnostics = getComplexWords(line);
+      const sentence = [
+        getLine(
+          "a line with a number of words that at this time are too complex"
+        ),
+      ];
+      const diagnostics = getComplexWords(sentence);
 
       test("returns an array with two elements", () => {
         assert.equal(diagnostics.length, 2);
@@ -107,45 +109,67 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when a complex phrase spans two lines", () => {
+      const sentence = getLinesForDocument([
+        getLine("This uses a number"),
+        getLine("of words to explain something simple."),
+      ]);
+      const diagnostics = getComplexWords(sentence);
+
+      test("still finds the phrase split across the line break", () => {
+        assert.equal(diagnostics.length, 1);
+      });
+
+      test("the diagnostic starts on the first line", () => {
+        assert.equal(diagnostics[0].range.start.line, 0);
+        assert.equal(diagnostics[0].range.start.character, sentence[0].text.indexOf("a number"));
+      });
+
+      test("the diagnostic ends on the second line", () => {
+        assert.equal(diagnostics[0].range.end.line, 1);
+        assert.equal(diagnostics[0].range.end.character, "of".length);
+      });
+    });
+
     suite("when a word contains a complex word as a substring", () => {
       test("does not flag 'department' for containing 'depart'", () => {
         assert.equal(
-          getComplexWords(getLine("She works in the department")).length,
+          getComplexWords([getLine("She works in the department")]).length,
           0
         );
       });
 
       test("does not flag 'employee' for containing 'employ'", () => {
         assert.equal(
-          getComplexWords(getLine("The employee arrived early")).length,
+          getComplexWords([getLine("The employee arrived early")]).length,
           0
         );
       });
 
       test("does not flag 'possession' for containing 'possess'", () => {
         assert.equal(
-          getComplexWords(getLine("It was in her possession")).length,
+          getComplexWords([getLine("It was in her possession")]).length,
           0
         );
       });
 
       test("does not double-flag 'requirement' for also containing 'require'", () => {
-        const diagnostics = getComplexWords(getLine("This is a requirement"));
+        const diagnostics = getComplexWords([getLine("This is a requirement")]);
         assert.equal(diagnostics.length, 1);
       });
     });
 
     suite("when a complex word appears inside an inline code span", () => {
       test("does not flag it once the code span is stripped", () => {
-        const line = stripInlineCode(
-          getLine("Call `utilize()` to do the work.")
-        );
-        assert.equal(getComplexWords(line).length, 0);
+        const sentence = [
+          stripInlineCode(getLine("Call `utilize()` to do the work.")),
+        ];
+        assert.equal(getComplexWords(sentence).length, 0);
       });
 
       test("would otherwise be flagged if the code span weren't stripped", () => {
-        const line = getLine("Call `utilize()` to do the work.");
-        assert.equal(getComplexWords(line).length, 1);
+        const sentence = [getLine("Call `utilize()` to do the work.")];
+        assert.equal(getComplexWords(sentence).length, 1);
       });
     });
   });
@@ -153,12 +177,12 @@ suite("style.ts", () => {
   suite("getAdverbs", () => {
     suite("when there are no adverbs", () => {
       test("returns an empty array", () => {
-        assert.equal(getAdverbs(getLine("hello there")).length, 0);
+        assert.equal(getAdverbs([getLine("hello there")]).length, 0);
       });
     });
     suite("when there is one adverb", () => {
-      const line = getLine("line with the adverb unfortunately");
-      const diagnostics = getAdverbs(line);
+      const sentence = [getLine("line with the adverb unfortunately")];
+      const diagnostics = getAdverbs(sentence);
 
       test("returns an array with one element", () => {
         assert.equal(diagnostics.length, 1);
@@ -179,70 +203,85 @@ suite("style.ts", () => {
 
     suite("when a word contains an adverb as a substring", () => {
       test("does not flag 'naturally' for containing 'ally'", () => {
-        assert.equal(getAdverbs(getLine("She spoke naturally")).length, 0);
+        assert.equal(getAdverbs([getLine("She spoke naturally")]).length, 0);
       });
 
       test("does not flag 'really' for containing 'ally'", () => {
-        assert.equal(getAdverbs(getLine("It was really good")).length, 0);
+        assert.equal(getAdverbs([getLine("It was really good")]).length, 0);
       });
 
       test("does not flag 'ballyhoo' for containing 'ally'", () => {
-        assert.equal(getAdverbs(getLine("There was a lot of ballyhoo")).length, 0);
+        assert.equal(
+          getAdverbs([getLine("There was a lot of ballyhoo")]).length,
+          0
+        );
       });
     });
 
     suite("when the line contains a whole-word adverb next to a similar longer word", () => {
-      const line = getLine("She spoke naturally and usually made sense");
-      const diagnostics = getAdverbs(line);
+      const sentence = [getLine("She spoke naturally and usually made sense")];
+      const diagnostics = getAdverbs(sentence);
 
       test("only flags the whole-word adverb, not 'naturally'", () => {
         assert.equal(diagnostics.length, 1);
-        assert.equal(diagnostics[0].range.start.character, line.text.indexOf("usually"));
+        assert.equal(
+          diagnostics[0].range.start.character,
+          sentence[0].text.indexOf("usually")
+        );
       });
     });
 
     suite("when the line contains words that end in '-ly' but aren't adverbs", () => {
       test("does not flag names ending in '-ly'", () => {
-        assert.equal(getAdverbs(getLine("Sally and Kelly went to the shop")).length, 0);
+        assert.equal(
+          getAdverbs([getLine("Sally and Kelly went to the shop")]).length,
+          0
+        );
       });
 
       test("does not flag nouns ending in '-ly'", () => {
         assert.equal(
-          getAdverbs(getLine("My family ate jelly at the assembly")).length,
+          getAdverbs([getLine("My family ate jelly at the assembly")]).length,
           0
         );
       });
 
       test("does not flag adjectives ending in '-ly'", () => {
         assert.equal(
-          getAdverbs(getLine("The friendly, silly, ugly dog was lonely")).length,
+          getAdverbs([getLine("The friendly, silly, ugly dog was lonely")]).length,
           0
         );
       });
 
       test("does not flag verbs ending in '-ly'", () => {
         assert.equal(
-          getAdverbs(getLine("Please reply and apply to comply with the rules")).length,
+          getAdverbs([
+            getLine("Please reply and apply to comply with the rules"),
+          ]).length,
           0
         );
       });
 
       test("does not flag place names ending in '-ly'", () => {
-        assert.equal(getAdverbs(getLine("We visited Italy in July")).length, 0);
+        assert.equal(getAdverbs([getLine("We visited Italy in July")]).length, 0);
       });
     });
 
     suite("when an adverb appears inside an inline code span", () => {
       test("does not flag it once the code span is stripped", () => {
-        const line = stripInlineCode(
-          getLine("Set the flag to `only` allow one connection.")
-        );
-        assert.equal(getAdverbs(line).length, 0);
+        const sentence = [
+          stripInlineCode(
+            getLine("Set the flag to `only` allow one connection.")
+          ),
+        ];
+        assert.equal(getAdverbs(sentence).length, 0);
       });
 
       test("would otherwise be flagged if the code span weren't stripped", () => {
-        const line = getLine("Set the flag to `only` allow one connection.");
-        assert.equal(getAdverbs(line).length, 1);
+        const sentence = [
+          getLine("Set the flag to `only` allow one connection."),
+        ];
+        assert.equal(getAdverbs(sentence).length, 1);
       });
     });
   });
@@ -250,12 +289,12 @@ suite("style.ts", () => {
   suite("getQualifyingWords", () => {
     suite("when there are no qualifying words", () => {
       test("returns an empty array", () => {
-        assert.equal(getQualifyingWords(getLine("hello there")).length, 0);
+        assert.equal(getQualifyingWords([getLine("hello there")]).length, 0);
       });
     });
     suite("when there is one qualifying word", () => {
-      const line = getLine("line with the qualifier perhaps");
-      const diagnostics = getQualifyingWords(line);
+      const sentence = [getLine("line with the qualifier perhaps")];
+      const diagnostics = getQualifyingWords(sentence);
 
       test("returns an array with one element", () => {
         assert.equal(diagnostics.length, 1);
@@ -274,50 +313,72 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when a qualifying phrase spans two lines", () => {
+      const sentence = getLinesForDocument([
+        getLine("I don't"),
+        getLine("believe this will work."),
+      ]);
+      const diagnostics = getQualifyingWords(sentence);
+
+      test("still finds the phrase split across the line break", () => {
+        assert.equal(diagnostics.length, 1);
+      });
+
+      test("the diagnostic spans both lines", () => {
+        assert.equal(diagnostics[0].range.start.line, 0);
+        assert.equal(diagnostics[0].range.end.line, 1);
+      });
+    });
+
     suite("when a word contains a qualifying word as a substring", () => {
       test("does not flag 'justice' for containing 'just'", () => {
         assert.equal(
-          getQualifyingWords(getLine("We seek justice for everyone")).length,
+          getQualifyingWords([getLine("We seek justice for everyone")]).length,
           0
         );
       });
 
       test("does not flag 'adjust' for containing 'just'", () => {
         assert.equal(
-          getQualifyingWords(getLine("Please adjust the settings")).length,
+          getQualifyingWords([getLine("Please adjust the settings")]).length,
           0
         );
       });
 
       test("does not flag 'justify' for containing 'just'", () => {
         assert.equal(
-          getQualifyingWords(getLine("You don't need to justify it")).length,
+          getQualifyingWords([getLine("You don't need to justify it")]).length,
           0
         );
       });
     });
 
     suite("when the line contains a whole-word qualifier next to a similar longer word", () => {
-      const line = getLine("It was just an adjustment, not an injustice");
-      const diagnostics = getQualifyingWords(line);
+      const sentence = [
+        getLine("It was just an adjustment, not an injustice"),
+      ];
+      const diagnostics = getQualifyingWords(sentence);
 
       test("only flags the whole-word qualifier, not 'adjustment' or 'injustice'", () => {
         assert.equal(diagnostics.length, 1);
-        assert.equal(diagnostics[0].range.start.character, line.text.indexOf("just"));
+        assert.equal(
+          diagnostics[0].range.start.character,
+          sentence[0].text.indexOf("just")
+        );
       });
     });
 
     suite("when a qualifying word appears inside an inline code span", () => {
       test("does not flag it once the code span is stripped", () => {
-        const line = stripInlineCode(
-          getLine("Run the `maybe` flag before deploying.")
-        );
-        assert.equal(getQualifyingWords(line).length, 0);
+        const sentence = [
+          stripInlineCode(getLine("Run the `maybe` flag before deploying.")),
+        ];
+        assert.equal(getQualifyingWords(sentence).length, 0);
       });
 
       test("would otherwise be flagged if the code span weren't stripped", () => {
-        const line = getLine("Run the `maybe` flag before deploying.");
-        assert.equal(getQualifyingWords(line).length, 1);
+        const sentence = [getLine("Run the `maybe` flag before deploying.")];
+        assert.equal(getQualifyingWords(sentence).length, 1);
       });
     });
   });

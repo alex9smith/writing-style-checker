@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { getSentences, stripInlineCode } from "./parsing";
+import { getSentences } from "./parsing";
 import {
   getAdverbs,
   getComplexWords,
@@ -23,20 +23,12 @@ export function refreshDiagnostics(
   }
   const diagnostics: vscode.Diagnostic[] = [];
 
-  // Line-based analysis
-  for (let lineIndex = 0; lineIndex < doc.lineCount; lineIndex++) {
-    const line = stripInlineCode(doc.lineAt(lineIndex));
-    diagnostics.push(
-      ...getComplexWords(line),
-      ...getAdverbs(line),
-      ...getQualifyingWords(line)
-    );
-  }
-
-  // Sentence-based analysis
   const sentences = getSentences(doc);
   sentences.forEach((sentence) => {
     diagnostics.push(
+      ...getComplexWords(sentence),
+      ...getAdverbs(sentence),
+      ...getQualifyingWords(sentence),
       ...getDifficultyWarning(sentence),
       ...getPassiveLanguage(sentence),
       ...getConjunctionAtStart(sentence)

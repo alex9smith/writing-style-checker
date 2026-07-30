@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-import { getRangeOfWholeWord, Sentence } from "./parsing";
+import { getRangeOfWholeWordInSentence, Sentence } from "./parsing";
 import {
   ADVERBS,
   COMPLEX_WORDS,
@@ -24,10 +24,10 @@ export function getSuggestions(suggestions: string[]): string {
   }
 }
 
-export function getComplexWords(line: vscode.TextLine): vscode.Diagnostic[] {
+export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
   return Object.keys(COMPLEX_WORDS)
     .map((word) => {
-      const range = getRangeOfWholeWord(line, word);
+      const range = getRangeOfWholeWordInSentence(sentence, word);
       if (range) {
         const suggestions = COMPLEX_WORDS[word];
         return new vscode.Diagnostic(
@@ -42,10 +42,10 @@ export function getComplexWords(line: vscode.TextLine): vscode.Diagnostic[] {
     }) as vscode.Diagnostic[];
 }
 
-export function getAdverbs(line: vscode.TextLine): vscode.Diagnostic[] {
+export function getAdverbs(sentence: Sentence): vscode.Diagnostic[] {
   return Array.from(ADVERBS.values())
     .map((word) => {
-      const range = getRangeOfWholeWord(line, word);
+      const range = getRangeOfWholeWordInSentence(sentence, word);
       if (range) {
         return new vscode.Diagnostic(
           range,
@@ -59,10 +59,10 @@ export function getAdverbs(line: vscode.TextLine): vscode.Diagnostic[] {
     }) as vscode.Diagnostic[];
 }
 
-export function getQualifyingWords(line: vscode.TextLine): vscode.Diagnostic[] {
+export function getQualifyingWords(sentence: Sentence): vscode.Diagnostic[] {
   return Array.from(QUALIFYING_WORDS.values())
     .map((word) => {
-      const range = getRangeOfWholeWord(line, word);
+      const range = getRangeOfWholeWordInSentence(sentence, word);
       if (range) {
         return new vscode.Diagnostic(
           range,

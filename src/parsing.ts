@@ -112,23 +112,76 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Finds the range of the first whole-word match of `word` in `line`, or
- * `undefined` if it doesn't occur as a whole word. This avoids matching
- * `word` as a substring of a longer word (e.g. "ally" inside "Sally").
+ * Finds the range of the first whole-word match of `word` across a whole
+ * sentence, which may span multiple lines. Lines are joined with a single
+ * space (matching how sentence text is joined elsewhere, e.g. in
+ * calculateSentenceScore) so that a phrase split across a line break, like
+ * "a number" at the end of one line and "of things" at the start of the
+ * next, is still found as "a number of".
+ *
+ * Returns `undefined` if `word` doesn't occur as a whole word anywhere in
+ * the sentence.
  */
-export function getRangeOfWholeWord(
-  line: vscode.TextLine,
+export function getRangeOfWholeWordInSentence(
+  sentence: Sentence,
   word: string
 ): vscode.Range | undefined {
+  const joiner = " ";
+  let sentenceText = "";
+  // For each line, the offset in `sentenceText` where that line's text
+  // starts, and the line's own TextLine (for lineNumber/range mapping).
+  const lineStarts: { offset: number; line: vscode.TextLine }[] = [];
+
+  sentence.forEach((line, index) => {
+    lineStarts.push({ offset: sentenceText.length, line });
+    sentenceText += line.text;
+    if (index !== sentence.length - 1) {
+      sentenceText += joiner;
+    }
+  });
+
   const match = new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").exec(
-    line.text
+    sentenceText
   );
   if (!match || match.index === undefined) {
     return undefined;
   }
-  return new vscode.Range(
-    new vscode.Position(line.lineNumber, match.index),
-    new vscode.Position(line.lineNumber, match.index + match[0].length)
+
+  const start = toDocumentPosition(lineStarts, match.index);
+  const end = toDocumentPosition(lineStarts, match.index + match[0].length);
+  if (!start || !end) {
+    return undefined;
+  }
+
+  return new vscode.Range(start, end);
+}
+
+/**
+ * Converts an offset into the joined sentence text (as built by
+ * getRangeOfWholeWordInSentence) back into a real document position, using
+ * the per-line offsets recorded while joining.
+ */
+function toDocumentPosition(
+  lineStarts: { offset: number; line: vscode.TextLine }[],
+  sentenceOffset: number
+): vscode.Position | undefined {
+  // Find the last line whose start offset is at or before sentenceOffset.
+  let match: { offset: number; line: vscode.TextLine } | undefined;
+  for (const entry of lineStarts) {
+    if (entry.offset <= sentenceOffset) {
+      match = entry;
+    } else {
+      break;
+    }
+  }
+  if (!match) {
+    return undefined;
+  }
+
+  const characterInLine = sentenceOffset - match.offset;
+  return new vscode.Position(
+    match.line.lineNumber,
+    match.line.range.start.character + characterInLine
   );
 }
 
