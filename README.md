@@ -20,7 +20,6 @@ Install from the [VSCode Marketplace](https://marketplace.visualstudio.com/items
 
 ## To do
 
-- Ignore markdown headings & links
 - Add explanations for style rules to README
 
 ## Developing the extension
