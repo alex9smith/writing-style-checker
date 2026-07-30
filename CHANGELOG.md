@@ -1,5 +1,12 @@
 # Change Log
 
+## 2.1.0
+
+- Curate the adverb list to remove words that aren't actually adverbs (names, nouns, adjectives, verbs and place names that happened to end in "-ly")
+- Match complex words and qualifying words as whole words too, so words like "department" and "justice" are no longer flagged for containing "depart" or "just"
+- Fix a false positive where words like "red", "naked" and "wicked" were flagged as passive voice for ending in "-ed"
+- Ignore inline code spans (`` `like this` ``) when checking for style issues, so code identifiers and full stops inside code no longer trigger diagnostics or break sentence detection
+
 ## 2.0.0
 
 - Refactor sentence parsing for clarity and fix two bugs: a sentence at the very end of a document with no trailing full stop, blank line, etc. was silently dropped, and splitting a line with two or more sentence ends could produce incorrect sentence text

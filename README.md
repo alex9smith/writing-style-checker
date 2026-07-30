@@ -21,8 +21,6 @@ Install from the [VSCode Marketplace](https://marketplace.visualstudio.com/items
 ## Known issues
 
 - Doesn't detect multi-word complex phrases that span multiple lines
-- Doesn't ignore inline code
-- Only ignores code blocks for sentence analysis
 
 ## To do
 
