@@ -18,9 +18,34 @@ It checks for:
 
 Install from the [VSCode Marketplace](https://marketplace.visualstudio.com/items?itemName=alex9smith.writing-style-checker).
 
-## To do
+## Style rules
 
-- Add explanations for style rules to README
+### Sentence complexity
+
+Flags sentences that are hard to read, based on a mix of sentence length and average word length (the same idea behind the [Automated Readability Index](https://en.wikipedia.org/wiki/Automated_readability_index)). Longer sentences with longer words score as harder to read.
+
+- **Hard sentence**: more than 10 words, above the difficulty threshold. Shorten it or split it into two sentences.
+- **Very hard sentence**: at least 15 words, well above the difficulty threshold. These are the sentences most likely to lose a reader.
+
+### Passive voice
+
+Flags passive constructions such as "the file was deleted" instead of "I deleted the file". Passive voice hides who's doing the action and usually reads as vaguer and wordier than active voice.
+
+### Complex words
+
+Flags long or formal words and phrases (like "utilize", "in order to" or "at this time") that have a shorter, plainer equivalent. Each one comes with a suggested replacement, like "use" or "to".
+
+### Adverbs
+
+Flags adverbs (like "actually", "definitely" or "instinctively"). An adverb is often a sign that the verb it's modifying isn't doing enough work on its own. Replacing "moved quickly" with "hurried" is usually stronger writing.
+
+### Qualifying words
+
+Flags hedging words and phrases (like "maybe", "perhaps" or "I think") that weaken a statement. If something is true, say it plainly instead of softening it.
+
+### Conjunctions at the start of sentences
+
+Flags sentences that start with a conjunction (like "and", "but" or "because"). Starting a sentence this way is a common sign that it should be joined to the sentence before it, or restructured.
 
 ## Developing the extension
 
