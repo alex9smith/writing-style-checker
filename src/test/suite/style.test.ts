@@ -157,6 +157,37 @@ suite("style.ts", () => {
         assert.equal(diagnostics[0].range.start.character, line.text.indexOf("usually"));
       });
     });
+
+    suite("when the line contains words that end in '-ly' but aren't adverbs", () => {
+      test("does not flag names ending in '-ly'", () => {
+        assert.equal(getAdverbs(getLine("Sally and Kelly went to the shop")).length, 0);
+      });
+
+      test("does not flag nouns ending in '-ly'", () => {
+        assert.equal(
+          getAdverbs(getLine("My family ate jelly at the assembly")).length,
+          0
+        );
+      });
+
+      test("does not flag adjectives ending in '-ly'", () => {
+        assert.equal(
+          getAdverbs(getLine("The friendly, silly, ugly dog was lonely")).length,
+          0
+        );
+      });
+
+      test("does not flag verbs ending in '-ly'", () => {
+        assert.equal(
+          getAdverbs(getLine("Please reply and apply to comply with the rules")).length,
+          0
+        );
+      });
+
+      test("does not flag place names ending in '-ly'", () => {
+        assert.equal(getAdverbs(getLine("We visited Italy in July")).length, 0);
+      });
+    });
   });
 
   suite("getQualifyingWords", () => {
