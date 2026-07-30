@@ -194,6 +194,55 @@ suite("style.ts", () => {
         assert.equal(getComplexWords(sentence).length, 1);
       });
     });
+
+    suite("data quality fixes", () => {
+      test("does not flag 'aircraft' as a complex word", () => {
+        assert.equal(
+          getComplexWords([getLine("The aircraft landed safely.")]).length,
+          0
+        );
+      });
+
+      test("suggests 'omit' for 'aforementioned', not the literal word 'remove'", () => {
+        const diagnostics = getComplexWords([
+          getLine("The aforementioned rules apply."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert(diagnostics[0].message.includes("'omit'"));
+      });
+
+      test("doesn't suggest the unrelated word 'tool' for 'implement'", () => {
+        const diagnostics = getComplexWords([
+          getLine("We will implement the change."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert(!diagnostics[0].message.includes("'tool'"));
+      });
+
+      test("matches 'in some instances' without a trailing space in the phrase", () => {
+        const diagnostics = getComplexWords([
+          getLine("In some instances this happens."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].message, "Complex. Omit or replace with 'sometimes'.");
+      });
+
+      test("suggests a real replacement word for 'null and void', not a full sentence", () => {
+        const diagnostics = getComplexWords([
+          getLine("The contract is null and void."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].message, "Complex. Omit or replace with 'void'.");
+      });
+
+      test("suggests a neutral replacement for 'took advantage of', not 'preyed on'", () => {
+        const diagnostics = getComplexWords([
+          getLine("She took advantage of the discount."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert(!diagnostics[0].message.includes("preyed on"));
+      });
+    });
   });
 
   suite("getAdverbs", () => {
@@ -308,6 +357,25 @@ suite("style.ts", () => {
 
       test("does not flag place names ending in '-ly'", () => {
         assert.equal(getAdverbs([getLine("We visited Italy in July")]).length, 0);
+      });
+
+      test("does not flag conjunctive adverbs, since they're already covered by getComplexWords", () => {
+        assert.equal(
+          getAdverbs([getLine("Consequently, the plan changed.")]).length,
+          0
+        );
+        assert.equal(
+          getAdverbs([getLine("Alternatively, we could wait.")]).length,
+          0
+        );
+        assert.equal(
+          getAdverbs([getLine("This is exclusively for members.")]).length,
+          0
+        );
+        assert.equal(
+          getAdverbs([getLine("Previously, this worked differently.")]).length,
+          0
+        );
       });
     });
 
