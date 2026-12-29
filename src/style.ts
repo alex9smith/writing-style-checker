@@ -185,11 +185,13 @@ export function getPassiveLanguage(sentence: Sentence): vscode.Diagnostic[] {
 
   words.slice(0, -1).forEach((word, index) => {
     const next = words[index + 1];
+    // Ignore punctuation, so "closed." at the end of a sentence still counts.
+    const nextWord = next.text.replace(/[^a-z0-9]/gi, "").toLowerCase();
     if (
       PASSIVE_PRE_WORDS.has(word.text) &&
       areAdjacent(word, next) &&
-      next.text.replace(/[^a-z0-9.]/gi, "").endsWith("ed") &&
-      !NON_VERB_ED_WORDS.has(next.text.replace(/[^a-z0-9]/gi, "").toLowerCase())
+      nextWord.endsWith("ed") &&
+      !NON_VERB_ED_WORDS.has(nextWord)
     ) {
       diagnostics.push(
         new vscode.Diagnostic(
