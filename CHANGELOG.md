@@ -1,5 +1,10 @@
 # Change Log
 
+## 2.5.0
+
+- Require VS Code 1.125 or later
+- Fix a crash that stopped a document from being checked if one line contained thousands of sentences
+
 ## 2.4.0
 
 - Check documents much faster, and wait for a pause in typing instead of checking on every keystroke
