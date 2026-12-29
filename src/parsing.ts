@@ -73,32 +73,34 @@ export function splitLineByPositions(
   }
 
   const lineStart = line.range.start.character;
-  const splitPoint = positions[0].character;
-  const relativeSplitPoint = splitPoint - lineStart;
+  const parts: vscode.TextLine[] = [];
+  let partStart = lineStart;
 
-  const firstLine = makeLine(
-    line.lineNumber,
-    line.text.substring(0, relativeSplitPoint + 1),
-    lineStart,
-    splitPoint
-  );
-
-  const remainingText = line.text.substring(relativeSplitPoint + 1);
-  if (remainingText === "") {
-    return [firstLine];
+  for (const { character } of positions) {
+    parts.push(
+      makeLine(
+        line.lineNumber,
+        line.text.substring(partStart - lineStart, character + 1 - lineStart),
+        partStart,
+        character
+      )
+    );
+    partStart = character + 1;
   }
 
-  const remainingLine = makeLine(
-    line.lineNumber,
-    remainingText,
-    splitPoint + 1,
-    line.range.end.character
-  );
+  const remainingText = line.text.substring(partStart - lineStart);
+  if (remainingText !== "") {
+    parts.push(
+      makeLine(
+        line.lineNumber,
+        remainingText,
+        partStart,
+        line.range.end.character
+      )
+    );
+  }
 
-  return [
-    firstLine,
-    ...splitLineByPositions(remainingLine, positions.slice(1)),
-  ];
+  return parts;
 }
 
 export function getRangeOfWord(
