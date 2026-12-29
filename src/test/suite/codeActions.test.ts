@@ -106,6 +106,30 @@ suite("codeActions.ts", () => {
       assert.equal(edits[0].newText, "Use");
     });
 
+    test("offers a quick fix for a phrase split across two lines", async () => {
+      const doc = await openMarkdownDocument("It has a number\nof words.");
+      const diagnostics = getDiagnostics(doc).filter((d) =>
+        d.message.startsWith("Complex.")
+      );
+      const actions = provideCodeActions(doc, diagnostics);
+
+      assert.deepEqual(
+        actions.map((a) => a.title),
+        ["Replace with 'many'", "Replace with 'some'"]
+      );
+    });
+
+    test("returns no actions when the text has changed since it was checked", async () => {
+      const original = await openMarkdownDocument("Please utilize this tool.");
+      const edited = await openMarkdownDocument("Now please utilize this tool.");
+      const diagnostics = getDiagnostics(original).filter((d) =>
+        d.message.startsWith("Complex.")
+      );
+      assert.equal(diagnostics.length, 1);
+
+      assert.equal(provideCodeActions(edited, diagnostics).length, 0);
+    });
+
     test("ignores diagnostics that aren't from this extension", async () => {
       const doc = await openMarkdownDocument("Please utilize this tool.");
       const foreignDiagnostic = new vscode.Diagnostic(

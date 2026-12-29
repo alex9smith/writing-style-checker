@@ -11,6 +11,8 @@ import {
 } from ".";
 
 import {
+  buildWordListRegex,
+  findMatchesInSentence,
   findSentenceEnds,
   getRangeOfWord,
   getSentences,
@@ -239,6 +241,35 @@ suite("parsing.ts", () => {
 
     test("finds the end of the word", () => {
       assert.equal(range.end.character, 11);
+    });
+  });
+
+  suite("findMatchesInSentence", () => {
+    test("prefers the longest phrase when several start at the same place", () => {
+      const matches = findMatchesInSentence(
+        [getLine("we did it in order to win")],
+        buildWordListRegex(["in", "in order", "in order to"])
+      );
+      assert.deepEqual(
+        matches.map((m) => m.text),
+        ["in order to"]
+      );
+    });
+
+    test("escapes special characters in the word list", () => {
+      const matches = findMatchesInSentence(
+        [getLine("axb a.b")],
+        buildWordListRegex(["a.b"])
+      );
+      assert.equal(matches.length, 1);
+      assert.equal(matches[0].range.start.character, 4);
+    });
+
+    test("gives the same matches when a regex is reused", () => {
+      const regex = buildWordListRegex(["word"]);
+      const sentence = [getLine("a word and a word")];
+      assert.equal(findMatchesInSentence(sentence, regex).length, 2);
+      assert.equal(findMatchesInSentence(sentence, regex).length, 2);
     });
   });
 

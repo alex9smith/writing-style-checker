@@ -1,7 +1,11 @@
 import assert from "assert";
 import * as vscode from "vscode";
 
-import { getEnabledRules, refreshDiagnostics } from "../../diagnostics";
+import {
+  getEnabledRules,
+  refreshDiagnostics,
+  subscribeToDocumentChanges,
+} from "../../diagnostics";
 
 const CONFIGURATION_SECTION = "writingStyleChecker";
 
@@ -159,6 +163,39 @@ suite("diagnostics.ts", () => {
           )
         );
       });
+    });
+  });
+
+  suite("subscribeToDocumentChanges", () => {
+    test("checks an edited document once after a burst of edits", async () => {
+      const doc = await openMarkdownDocument("");
+      const context = { subscriptions: [] as vscode.Disposable[] };
+      const updates: number[] = [];
+      const collection = {
+        set: (uri: vscode.Uri, diagnostics: vscode.Diagnostic[]) => {
+          if (uri.toString() === doc.uri.toString()) {
+            updates.push(diagnostics.length);
+          }
+        },
+        delete: () => undefined,
+      };
+      subscribeToDocumentChanges(
+        context as unknown as vscode.ExtensionContext,
+        collection as unknown as vscode.DiagnosticCollection
+      );
+
+      try {
+        for (const text of ["This ", "is ", "definitely ", "wrong."]) {
+          const edit = new vscode.WorkspaceEdit();
+          edit.insert(doc.uri, doc.positionAt(doc.getText().length), text);
+          await vscode.workspace.applyEdit(edit);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        assert.deepEqual(updates, [1]);
+      } finally {
+        context.subscriptions.forEach((s) => s.dispose());
+      }
     });
   });
 });
