@@ -14,7 +14,7 @@
     "url": "https://github.com/alex9smith"
   },
   "engines": {
-    "vscode": "^1.72.0"
+    "vscode": "^1.125.0"
   },
   "categories": [
     "Linters"
@@ -77,7 +77,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.5",
-    "@types/vscode": "~1.72.0",
+    "@types/vscode": "~1.125.0",
     "@typescript-eslint/eslint-plugin": "^8.79.0",
     "@typescript-eslint/parser": "^8.79.0",
     "@vscode/test-electron": "^4.0.0",
