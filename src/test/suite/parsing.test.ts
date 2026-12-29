@@ -30,6 +30,7 @@ function buildDocument(lines: vscode.TextLine[]): vscode.TextDocument {
     version: 0,
     isDirty: false,
     isClosed: false,
+    encoding: "utf8",
     save: function (): Thenable<boolean> {
       throw new Error("Function not implemented.");
     },
