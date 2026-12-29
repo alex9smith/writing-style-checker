@@ -249,6 +249,31 @@ suite("parsing.ts", () => {
         });
       });
     });
+
+    suite("when the line doesn't start at character 0", () => {
+      const line = getLine("One. Two");
+      const [, second] = splitLineByPositions(line, findSentenceEnds(line, 0));
+
+      test("it treats positions as offsets in the original line", () => {
+        const split = splitLineByPositions(second, [new vscode.Position(0, 5)]);
+        assert.deepEqual(
+          split.map((l) => [l.text, l.range.start.character]),
+          [
+            [" T", 4],
+            ["wo", 6],
+          ]
+        );
+      });
+    });
+
+    suite("when a line contains thousands of sentences", () => {
+      const line = getLine("One. ".repeat(20000).trim());
+
+      test("it splits all of them", () => {
+        const split = splitLineByPositions(line, findSentenceEnds(line, 0));
+        assert.equal(split.length, 20000);
+      });
+    });
   });
 
   suite("getRangeOfWord", () => {
