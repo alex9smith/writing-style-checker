@@ -1,6 +1,10 @@
 import * as vscode from "vscode";
 
-import { getRangesOfWholeWordInSentence, Sentence } from "./parsing";
+import {
+  buildWordListRegex,
+  findMatchesInSentence,
+  Sentence,
+} from "./parsing";
 import {
   ADVERBS,
   COMPLEX_WORDS,
@@ -9,6 +13,11 @@ import {
   PASSIVE_PRE_WORDS,
   QUALIFYING_WORDS,
 } from "./constants";
+
+// Built once, since compiling a regex for every word in every sentence is slow.
+const COMPLEX_WORDS_REGEX = buildWordListRegex(Object.keys(COMPLEX_WORDS));
+const ADVERBS_REGEX = buildWordListRegex(ADVERBS);
+const QUALIFYING_WORDS_REGEX = buildWordListRegex(QUALIFYING_WORDS);
 
 export function getFirstWordOfSentence(sentence: Sentence): string {
   return sentence[0].text.split(" ")[0];
@@ -25,12 +34,13 @@ export function getSuggestions(suggestions: string[]): string {
 }
 
 export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
-  return Object.keys(COMPLEX_WORDS).flatMap((word) => {
-    const suggestions = COMPLEX_WORDS[word];
-    return getRangesOfWholeWordInSentence(sentence, word).map((range) => {
+  return findMatchesInSentence(sentence, COMPLEX_WORDS_REGEX).map(
+    ({ text, range }) => {
+      // Every key in COMPLEX_WORDS is lowercase.
+      const word = text.toLowerCase();
       const diagnostic = new vscode.Diagnostic(
         range,
-        `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
+        `Complex. Omit or replace with ${getSuggestions(COMPLEX_WORDS[word])}.`,
         vscode.DiagnosticSeverity.Information
       );
       // Record which dictionary entry matched so a code action can look up
@@ -38,34 +48,30 @@ export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
       diagnostic.code = word;
       diagnostic.source = "writing-style-checker";
       return diagnostic;
-    });
-  });
+    }
+  );
 }
 
 export function getAdverbs(sentence: Sentence): vscode.Diagnostic[] {
-  return Array.from(ADVERBS.values()).flatMap((word) => {
-    return getRangesOfWholeWordInSentence(sentence, word).map(
-      (range) =>
-        new vscode.Diagnostic(
-          range,
-          "Adverb. Use a forceful verb instead.",
-          vscode.DiagnosticSeverity.Information
-        )
-    );
-  });
+  return findMatchesInSentence(sentence, ADVERBS_REGEX).map(
+    ({ range }) =>
+      new vscode.Diagnostic(
+        range,
+        "Adverb. Use a forceful verb instead.",
+        vscode.DiagnosticSeverity.Information
+      )
+  );
 }
 
 export function getQualifyingWords(sentence: Sentence): vscode.Diagnostic[] {
-  return Array.from(QUALIFYING_WORDS.values()).flatMap((word) => {
-    return getRangesOfWholeWordInSentence(sentence, word).map(
-      (range) =>
-        new vscode.Diagnostic(
-          range,
-          "Qualifier. Be bold, don't hedge.",
-          vscode.DiagnosticSeverity.Information
-        )
-    );
-  });
+  return findMatchesInSentence(sentence, QUALIFYING_WORDS_REGEX).map(
+    ({ range }) =>
+      new vscode.Diagnostic(
+        range,
+        "Qualifier. Be bold, don't hedge.",
+        vscode.DiagnosticSeverity.Information
+      )
+  );
 }
 
 export function calculateSentenceScore(sentence: Sentence): number {

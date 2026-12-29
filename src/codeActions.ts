@@ -45,6 +45,12 @@ export class ComplexWordCodeActionProvider implements vscode.CodeActionProvider 
         const suggestions = COMPLEX_WORDS[word];
         const originalText = document.getText(diagnostic.range);
 
+        // Diagnostics refresh shortly after an edit, so this one may be out
+        // of date. Don't offer to replace text that's no longer the match.
+        if (originalText.replace(/\s+/g, " ").toLowerCase() !== word) {
+          return [];
+        }
+
         return suggestions.map((suggestion) => {
           const replacement = matchCase(suggestion, originalText);
           const action = new vscode.CodeAction(

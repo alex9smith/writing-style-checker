@@ -112,54 +112,67 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Finds the ranges of every whole-word match of `word` across a whole
- * sentence, which may span multiple lines. Lines are joined with a single
- * space (matching how sentence text is joined elsewhere, e.g. in
- * calculateSentenceScore) so that a phrase split across a line break, like
- * "a number" at the end of one line and "of things" at the start of the
- * next, is still found as "a number of".
- *
- * Returns an empty array if `word` doesn't occur as a whole word anywhere
- * in the sentence.
+ * Builds a single regex that matches any of the given words or phrases as a
+ * whole word, ignoring case. Longer phrases come first, so they win over a
+ * shorter one that starts at the same position.
  */
-export function getRangesOfWholeWordInSentence(
+export function buildWordListRegex(words: Iterable<string>): RegExp {
+  const alternatives = [...words]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp);
+  return new RegExp(`\\b(?:${alternatives.join("|")})\\b`, "gi");
+}
+
+/** Some text found in a sentence, and where it is in the document. */
+export interface SentenceMatch {
+  text: string;
+  range: vscode.Range;
+}
+
+/**
+ * Finds every match of a global regex across a whole sentence, which may
+ * span multiple lines. Lines are joined with a single space (matching how
+ * sentence text is joined elsewhere, e.g. in calculateSentenceScore) so that
+ * a phrase split across a line break, like "a number" at the end of one line
+ * and "of things" at the start of the next, is still found as "a number of".
+ *
+ * Matches are returned in the order they appear and never overlap.
+ */
+export function findMatchesInSentence(
   sentence: Sentence,
-  word: string
-): vscode.Range[] {
+  regex: RegExp
+): SentenceMatch[] {
   const joiner = " ";
-  let sentenceText = "";
+  const sentenceText = sentence.map((line) => line.text).join(joiner);
+
   // For each line, the offset in `sentenceText` where that line's text
   // starts, and the line's own TextLine (for lineNumber/range mapping).
-  const lineStarts: { offset: number; line: vscode.TextLine }[] = [];
-
-  sentence.forEach((line, index) => {
-    lineStarts.push({ offset: sentenceText.length, line });
-    sentenceText += line.text;
-    if (index !== sentence.length - 1) {
-      sentenceText += joiner;
-    }
+  let offset = 0;
+  const lineStarts = sentence.map((line) => {
+    const lineStart = { offset, line };
+    offset += line.text.length + joiner.length;
+    return lineStart;
   });
 
-  const wordRegex = new RegExp(`\\b${escapeRegExp(word)}\\b`, "gi");
-  const ranges: vscode.Range[] = [];
-
-  for (const match of sentenceText.matchAll(wordRegex)) {
+  const matches: SentenceMatch[] = [];
+  for (const match of sentenceText.matchAll(regex)) {
     if (match.index === undefined) {
       continue;
     }
+    const text = match[0];
     const start = toDocumentPosition(lineStarts, match.index);
-    const end = toDocumentPosition(lineStarts, match.index + match[0].length);
+    const end = toDocumentPosition(lineStarts, match.index + text.length);
     if (start && end) {
-      ranges.push(new vscode.Range(start, end));
+      matches.push({ text, range: new vscode.Range(start, end) });
     }
   }
 
-  return ranges;
+  return matches;
 }
 
 /**
  * Converts an offset into the joined sentence text (as built by
- * getRangeOfWholeWordInSentence) back into a real document position, using
+ * findMatchesInSentence) back into a real document position, using
  * the per-line offsets recorded while joining.
  */
 function toDocumentPosition(

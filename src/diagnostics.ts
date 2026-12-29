@@ -11,6 +11,9 @@ import {
 
 const CONFIGURATION_SECTION = "writingStyleChecker";
 
+/** How long to wait after the last edit before checking a document again. */
+const REFRESH_DELAY_MS = 200;
+
 /** Which rule categories are currently enabled, read from user settings. */
 export interface EnabledRules {
   sentenceComplexity: boolean;
@@ -93,15 +96,45 @@ export function subscribeToDocumentChanges(
     })
   );
 
+  // Wait for a pause in typing before checking a document again, instead of
+  // checking it on every keystroke. Each document has its own timer, so an
+  // edit to one doesn't cancel a pending refresh of another.
+  const pendingRefreshes = new Map<string, NodeJS.Timeout>();
+  const cancelRefresh = (doc: vscode.TextDocument) => {
+    const key = doc.uri.toString();
+    clearTimeout(pendingRefreshes.get(key));
+    pendingRefreshes.delete(key);
+  };
+
   context.subscriptions.push(
-    vscode.workspace.onDidChangeTextDocument((e) =>
-      refreshDiagnostics(e.document, collection)
-    )
+    vscode.workspace.onDidChangeTextDocument(({ document }) => {
+      cancelRefresh(document);
+      if (document.languageId !== "markdown") {
+        return;
+      }
+      pendingRefreshes.set(
+        document.uri.toString(),
+        setTimeout(() => {
+          cancelRefresh(document);
+          refreshDiagnostics(document, collection);
+        }, REFRESH_DELAY_MS)
+      );
+    })
   );
 
   context.subscriptions.push(
-    vscode.workspace.onDidCloseTextDocument((doc) => collection.delete(doc.uri))
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      cancelRefresh(doc);
+      collection.delete(doc.uri);
+    })
   );
+
+  context.subscriptions.push({
+    dispose: () => {
+      pendingRefreshes.forEach((timer) => clearTimeout(timer));
+      pendingRefreshes.clear();
+    },
+  });
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {

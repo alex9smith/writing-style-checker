@@ -109,6 +109,16 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when a complex phrase contains a shorter complex word", () => {
+      test("only flags the longer phrase", () => {
+        const diagnostics = getComplexWords([
+          getLine("The cause was readily apparent."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].code, "readily apparent");
+      });
+    });
+
     suite("when the same complex word appears twice in a sentence", () => {
       const sentence = [
         getLine("Utilize the tool, then utilize the other tool too."),
