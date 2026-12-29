@@ -145,6 +145,33 @@ suite("parsing.ts", () => {
     });
   });
 
+  suite("findSentenceEnds with punctuation that doesn't end a sentence", () => {
+    const endsOf = (text: string) =>
+      findSentenceEnds(getLine(text), 0).map((end) => end.character);
+
+    test("ignores full stops inside numbers and domain names", () => {
+      assert.deepEqual(endsOf("It costs 3.14 at example.com today"), []);
+    });
+
+    test("ignores common abbreviations", () => {
+      assert.deepEqual(endsOf("Dr. Smith likes fruit, e.g. apples"), []);
+    });
+
+    test("doesn't mistake the end of a word for an abbreviation", () => {
+      assert.deepEqual(endsOf("It took 10ms. Then it stopped"), [12]);
+    });
+
+    test("treats an ellipsis as a single end", () => {
+      assert.deepEqual(endsOf("Wait... what"), [6]);
+    });
+
+    test("includes closing quotes, brackets and emphasis", () => {
+      assert.deepEqual(endsOf('He said "stop." Then left'), [14]);
+      assert.deepEqual(endsOf("(It works.) Then left"), [10]);
+      assert.deepEqual(endsOf("**Stop.** Then leave"), [8]);
+    });
+  });
+
   suite("splitLineByPosition", () => {
     suite("when positions is empty", () => {
       const positions: vscode.Position[] = [];
@@ -420,7 +447,7 @@ suite("parsing.ts", () => {
 
     suite("when there are two sentences in a single line", () => {
       const lines = getLinesForDocument([
-        getLine(COMPLETE_SENTENCE + COMPLETE_SENTENCE),
+        getLine(`${COMPLETE_SENTENCE} ${COMPLETE_SENTENCE}`),
       ]);
       const document = buildDocument(lines);
       const sentences = getSentences(document);
@@ -646,6 +673,83 @@ suite("parsing.ts", () => {
 
       test("ends the sentence at the start of the list", () => {
         assert.equal(sentences.length, 4);
+      });
+    });
+
+    suite("when markdown affects where sentences start and end", () => {
+      const textOf = (...lines: string[]) =>
+        getSentences(
+          buildDocument(getLinesForDocument(lines.map((l) => getLine(l))))
+        ).map((sentence) => sentence.map((line) => line.text));
+
+      test("splits a line that contains a spaced hyphen", () => {
+        assert.deepEqual(textOf("We ran - twice - a test. It failed."), [
+          ["We ran - twice - a test."],
+          ["It failed."],
+        ]);
+      });
+
+      test("treats every kind of list item as separate", () => {
+        assert.deepEqual(
+          textOf("- one", "* two", "+ three", "1. four", "2) five"),
+          [["- one"], ["* two"], ["+ three"], ["1. four"], ["2) five"]]
+        );
+      });
+
+      test("splits a list item that contains several sentences", () => {
+        assert.deepEqual(textOf("1. Open it. Then edit", "Next line"), [
+          ["1. Open it."],
+          ["Then edit"],
+          ["Next line"],
+        ]);
+      });
+
+      test("ignores trailing whitespace after a sentence", () => {
+        assert.deepEqual(textOf("One line.  ", "Another line."), [
+          ["One line."],
+          ["Another line."],
+        ]);
+      });
+
+      test("ignores indented and tilde code blocks", () => {
+        assert.deepEqual(
+          textOf("  ```js", "  code", "  ```", "~~~", "```", "~~~", "Text."),
+          [["Text."]]
+        );
+      });
+
+      test("ignores a code block that starts in a list item", () => {
+        assert.deepEqual(textOf("- ```js", "  code", "  ```", "Text."), [
+          ["Text."],
+        ]);
+      });
+
+      test("doesn't treat an inline code span as a code block", () => {
+        assert.deepEqual(textOf("```code``` first.", "Second."), [
+          ["first."],
+          ["Second."],
+        ]);
+      });
+
+      test("ignores front matter at the start of the document", () => {
+        assert.deepEqual(textOf("---", "title: A title", "---", "Text."), [
+          ["Text."],
+        ]);
+      });
+
+      test("keeps the text after a rule that isn't front matter", () => {
+        assert.deepEqual(textOf("---", "", "Text."), [["---"], ["Text."]]);
+      });
+    });
+
+    suite("when a sentence starts part way through a line", () => {
+      const sentences = getSentences(
+        buildDocument([getLine("We tested it. But it failed.")])
+      );
+
+      test("its range starts at its first word", () => {
+        assert.equal(sentences[1][0].text, "But it failed.");
+        assert.equal(sentences[1][0].range.start.character, 14);
       });
     });
 

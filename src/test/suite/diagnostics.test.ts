@@ -89,6 +89,15 @@ suite("diagnostics.ts", () => {
       );
     });
 
+    test("flags a conjunction at the start of a sentence part way through a line", async () => {
+      const doc = await openMarkdownDocument("We tested it. But it failed.");
+      const conjunctions = collectDiagnostics(doc).filter(
+        (d) => d.message === "Don't start a sentence with a conjunction."
+      );
+      assert.equal(conjunctions.length, 1);
+      assert.equal(doc.getText(conjunctions[0].range), "But");
+    });
+
     test("stops flagging adverbs when the setting is disabled", async () => {
       await withSetting("enableAdverbs", false, async () => {
         const doc = await openMarkdownDocument("This is definitely wrong.");

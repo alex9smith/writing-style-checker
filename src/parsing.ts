@@ -1,12 +1,19 @@
 export type Sentence = vscode.TextLine[];
 import * as vscode from "vscode";
 
-/** Punctuation marks that terminate a sentence. */
-const SENTENCE_END_REGEX = /[.!?]/g;
+/**
+ * Matches the punctuation that ends a sentence: one or more of `.`, `!` and
+ * `?`, plus any closing quotes, brackets or emphasis markers. It has to be
+ * followed by whitespace or the end of the line, so the full stops in "3.14"
+ * and "example.com" don't count. Nor do the ones after common abbreviations
+ * that are normally followed by the rest of the sentence.
+ */
+const SENTENCE_END_REGEX =
+  /(?<!\b(?:[Ee]\.g|[Ii]\.e|vs|Mrs?|Ms|Dr))[.!?]+["'\u201D\u2019)\]*_]*(?=\s|$)/g;
 
 /**
- * Finds the positions of every sentence-ending punctuation mark (`.`, `!` or
- * `?`) in a line.
+ * Finds the position of the last character of every sentence in a line,
+ * including any closing quotes or brackets after the punctuation.
  * @param line the line to search
  * @param offset the character offset to add to each position, used when
  * searching a substring of the original line
@@ -23,7 +30,8 @@ export function findSentenceEnds(
   const matches = line.text.matchAll(SENTENCE_END_REGEX);
   for (const match of matches) {
     if (match.index !== undefined) {
-      ends.push(new vscode.Position(line.lineNumber, offset + match.index));
+      const lastCharacter = match.index + match[0].length - 1;
+      ends.push(new vscode.Position(line.lineNumber, offset + lastCharacter));
     }
   }
   return ends;
@@ -199,16 +207,69 @@ function toDocumentPosition(
   );
 }
 
-function isCodeBlockFence(lineText: string): boolean {
-  return lineText.startsWith("```");
+/**
+ * Matches the start of a fenced code block, which may be indented or be the
+ * first thing in a list item. Text after a backtick fence can't contain
+ * another backtick, otherwise it's an inline code span.
+ */
+const OPENING_FENCE_REGEX =
+  /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(`{3,}(?!.*`)|~{3,})/;
+
+/** Returns the fence that opens a code block on this line, if there is one. */
+function getOpeningFence(lineText: string): string | undefined {
+  return OPENING_FENCE_REGEX.exec(lineText)?.[1];
+}
+
+/**
+ * A code block is closed by a line containing only a fence of the same
+ * character, at least as long as the one that opened it.
+ */
+function isClosingFence(lineText: string, openingFence: string): boolean {
+  const text = lineText.trim();
+  return (
+    text.startsWith(openingFence) &&
+    text.split("").every((character) => character === openingFence[0])
+  );
+}
+
+/**
+ * Returns the index of the first line after any YAML front matter, or 0 if
+ * the document doesn't start with a complete front matter block.
+ */
+function skipFrontMatter(doc: vscode.TextDocument): number {
+  if (doc.lineCount === 0 || doc.lineAt(0).text.trimEnd() !== "---") {
+    return 0;
+  }
+  for (let lineIndex = 1; lineIndex < doc.lineCount; lineIndex++) {
+    if (/^(?:---|\.\.\.)\s*$/.test(doc.lineAt(lineIndex).text)) {
+      return lineIndex + 1;
+    }
+  }
+  return 0;
 }
 
 function isBlankLine(lineText: string): boolean {
   return lineText.trim() === "";
 }
 
-function isBulletedListItem(lineText: string): boolean {
-  return /\s*?-\s/.test(lineText);
+/** Matches the marker of a list item, e.g. "- ", "* ", "+ " or "1. ". */
+const LIST_MARKER_REGEX = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
+
+/**
+ * Removes leading whitespace from a line, moving the start of its range to
+ * match.
+ */
+function trimLineStart(line: vscode.TextLine): vscode.TextLine {
+  const text = line.text.trimStart();
+  if (text === line.text) {
+    return line;
+  }
+  return makeLine(
+    line.lineNumber,
+    text,
+    line.range.start.character + line.text.length - text.length,
+    line.range.end.character
+  );
 }
 
 /** Matches a markdown heading, e.g. "# Heading" or "### Subheading". */
@@ -296,54 +357,27 @@ class SentenceBuilder {
   private sentences: Sentence[] = [];
   private current: Sentence = [];
 
-  /** Add a line that doesn't end any sentence to the current sentence. */
-  addLine(line: vscode.TextLine): void {
-    this.current.push(line);
-  }
-
-  /** Add a line that is a complete sentence in its own right. */
-  addStandaloneSentence(line: vscode.TextLine): void {
-    this.endCurrentSentence();
-    this.sentences.push([line]);
-  }
-
   /**
-   * Given a line, split it into the parts of sentences it contains and
-   * distribute them: anything before the first end completes the current
-   * sentence, everything fully contained between ends becomes its own
-   * sentence, and anything after the last end starts the next sentence.
+   * Add a line, ending a sentence at each of the given positions. Anything
+   * after the last end carries on to the next line.
    */
-  addLineWithEnds(line: vscode.TextLine, ends: vscode.Position[]): void {
+  addLine(line: vscode.TextLine, ends: vscode.Position[]): void {
     const parts = splitLineByPositions(line, ends);
 
     if (parts.length === 1) {
-      // The only sentence end is at the very end of the line.
-      this.current.push(line);
-      this.endCurrentSentence();
-      return;
-    }
-
-    // The first part completes whatever sentence was already in progress.
-    const first = parts.shift();
-    if (first) {
-      this.current.push(first);
-    }
-    this.endCurrentSentence();
-
-    // The last part may be a complete sentence, or may carry on to the next
-    // line if it doesn't end in sentence-ending punctuation itself.
-    const lastPartEndsHere =
-      parts.length > 0 &&
-      findSentenceEnds(parts[parts.length - 1], 0).length > 0;
-
-    if (!lastPartEndsHere) {
-      const last = parts.pop();
-      parts.forEach((part) => this.sentences.push([part]));
-      if (last) {
-        this.current.push(last);
-      }
+      // Either there are no ends or the only one is at the end of the line.
+      this.addPart(line);
     } else {
-      parts.forEach((part) => this.sentences.push([part]));
+      parts.forEach((part, index) => {
+        this.addPart(part);
+        if (index < ends.length) {
+          this.endCurrentSentence();
+        }
+      });
+    }
+
+    if (parts.length === ends.length) {
+      this.endCurrentSentence();
     }
   }
 
@@ -357,9 +391,15 @@ class SentenceBuilder {
 
   finish(): Sentence[] {
     this.endCurrentSentence();
-    return this.sentences
-      .filter((sentence) => sentence.length !== 0)
-      .map((sentence) => sentence.filter((line) => line && line.text.length !== 0));
+    return this.sentences;
+  }
+
+  private addPart(part: vscode.TextLine): void {
+    if (isBlankLine(part.text)) {
+      return;
+    }
+    // A sentence starts at its first word, not the whitespace before it.
+    this.current.push(this.current.length === 0 ? trimLineStart(part) : part);
   }
 }
 
@@ -369,28 +409,30 @@ class SentenceBuilder {
  * not start at character position 0. This function updates the `range` of
  * each `TextLine` to be correct.
  *
- * A sentence ends when it reaches a `.`, `!` or `?`, a blank line, a
- * markdown heading, or the start of a code block or bulleted list, or the
- * end of the document.
+ * A sentence ends when it reaches a `.`, `!` or `?` followed by whitespace,
+ * a blank line, a markdown heading, the start of a code block, the start or
+ * end of a list item, or the end of the document. YAML front matter at the
+ * start of the document is ignored.
  * @param doc text document to split into sentences
  */
 export function getSentences(doc: vscode.TextDocument): Sentence[] {
   const builder = new SentenceBuilder();
-  let inCodeBlock = false;
+  let codeBlockFence: string | undefined;
 
-  for (let lineIndex = 0; lineIndex < doc.lineCount; lineIndex++) {
+  for (let lineIndex = skipFrontMatter(doc); lineIndex < doc.lineCount; lineIndex++) {
     const rawLine = doc.lineAt(lineIndex);
 
-    if (isCodeBlockFence(rawLine.text)) {
-      inCodeBlock = !inCodeBlock;
-      if (inCodeBlock) {
-        // Entering a code block ends whatever sentence was in progress.
-        builder.endCurrentSentence();
+    if (codeBlockFence) {
+      if (isClosingFence(rawLine.text, codeBlockFence)) {
+        codeBlockFence = undefined;
       }
       continue;
     }
 
-    if (inCodeBlock) {
+    codeBlockFence = getOpeningFence(rawLine.text);
+    if (codeBlockFence) {
+      // Entering a code block ends whatever sentence was in progress.
+      builder.endCurrentSentence();
       continue;
     }
 
@@ -409,18 +451,22 @@ export function getSentences(doc: vscode.TextDocument): Sentence[] {
       continue;
     }
 
-    if (isBulletedListItem(line.text)) {
-      // Treat each line in a bulleted list as its own sentence.
-      builder.addStandaloneSentence(line);
+    const listMarker = LIST_MARKER_REGEX.exec(line.text)?.[0];
+    if (listMarker) {
+      // A list item is separate from the lines around it. The full stop in a
+      // marker like "1." doesn't end a sentence.
+      builder.endCurrentSentence();
+      builder.addLine(
+        line,
+        findSentenceEnds(line, 0).filter(
+          (end) => end.character >= listMarker.length
+        )
+      );
+      builder.endCurrentSentence();
       continue;
     }
 
-    const ends = findSentenceEnds(line, 0);
-    if (ends.length === 0) {
-      builder.addLine(line);
-    } else {
-      builder.addLineWithEnds(line, ends);
-    }
+    builder.addLine(line, findSentenceEnds(line, 0));
   }
 
   // The document may end mid-sentence (no trailing full stop, blank line,
