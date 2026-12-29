@@ -68,6 +68,14 @@ export function getQualifyingWords(sentence: Sentence): vscode.Diagnostic[] {
   });
 }
 
+/**
+ * Counts the words in some text. Inline code and link URLs are replaced with
+ * runs of spaces, so repeated whitespace doesn't count as extra words.
+ */
+function countWords(text: string): number {
+  return text.split(/\s+/).filter((word) => word !== "").length;
+}
+
 export function calculateSentenceScore(sentence: Sentence): number {
   const sentenceText = sentence
     .map((l) => {
@@ -75,7 +83,7 @@ export function calculateSentenceScore(sentence: Sentence): number {
     })
     .join(" ");
   const cleanText = sentenceText.replace(/[^a-z0-9. ]/gi, "") + ".";
-  const wordCount = cleanText.split(" ").length;
+  const wordCount = countWords(cleanText);
   const letterCount = cleanText.split(" ").join("").length;
 
   if (wordCount === 0 || letterCount === 0) {
@@ -102,7 +110,7 @@ export function getDifficultyWarning(sentence: Sentence): vscode.Diagnostic[] {
       ),
       new vscode.Position(lastLine.lineNumber, lastLine.range.end.character)
     );
-    const wordCount = sentence.map((l) => {return l.text;}).join(" ").trim().split(" ").length;
+    const wordCount = countWords(sentence.map((l) => l.text).join(" "));
 
     if (score > 14 && wordCount >= 15) {
       return [
@@ -128,59 +136,63 @@ export function getDifficultyWarning(sentence: Sentence): vscode.Diagnostic[] {
     }
   }
 
+/** A word in a sentence, and where it is in the document. */
+interface Word {
+  text: string;
+  range: vscode.Range;
+  isFirstOnLine: boolean;
+}
+
+/** Splits a sentence into the words it contains, across all of its lines. */
+function getWords(sentence: Sentence): Word[] {
+  return sentence.flatMap((line) =>
+    [...line.text.matchAll(/\S+/g)].map((match) => {
+      const index = match.index ?? 0;
+      const start = line.range.start.character + index;
+      return {
+        text: match[0],
+        range: new vscode.Range(
+          new vscode.Position(line.lineNumber, start),
+          new vscode.Position(line.lineNumber, start + match[0].length)
+        ),
+        isFirstOnLine: index === 0,
+      };
+    })
+  );
+}
+
+/**
+ * Checks that nothing separates two consecutive words. A wider gap on the
+ * same line, or one at the start of the next, may be inline code or a URL
+ * that was replaced with spaces.
+ */
+function areAdjacent(word: Word, next: Word): boolean {
+  if (word.range.end.line === next.range.start.line) {
+    return next.range.start.character - word.range.end.character === 1;
+  }
+  return next.isFirstOnLine;
+}
+
 export function getPassiveLanguage(sentence: Sentence): vscode.Diagnostic[] {
   const diagnostics: vscode.Diagnostic[] = [];
-  sentence.forEach((line, lineIndex) => {
-    const words = line.text.trim().split(" ");
-    words.forEach((word, wordIndex) => {
-      // Skip the last word of the sentence
-      if (lineIndex === sentence.length - 1 && wordIndex === words.length - 1) {
-        return;
-      } else {
-        if (PASSIVE_PRE_WORDS.has(word)) {
-          const wordPosition = new vscode.Position(
-            line.lineNumber,
-            line.range.start.character + line.text.indexOf(word)
-          );
+  const words = getWords(sentence);
 
-          let nextWord: string;
-          let nextWordPosition: vscode.Position;
-          if (wordIndex === words.length - 1) {
-            // first word of the next line
-            nextWord = sentence[lineIndex + 1].text.split(" ")[0];
-            nextWordPosition = new vscode.Position(
-              line.lineNumber + 1,
-              sentence[lineIndex + 1].range.start.character +
-                sentence[lineIndex + 1].text.indexOf(nextWord) +
-                nextWord.length
-            );
-          } else {
-            nextWord = words[wordIndex + 1];
-            nextWordPosition = new vscode.Position(
-              line.lineNumber,
-              line.range.start.character +
-                line.text.indexOf(nextWord) +
-                nextWord.length
-            );
-          }
-
-          if (
-            nextWord.replace(/[^a-z0-9.]/gi, "").endsWith("ed") &&
-            !NON_VERB_ED_WORDS.has(
-              nextWord.replace(/[^a-z0-9]/gi, "").toLowerCase()
-            )
-          ) {
-            diagnostics.push(
-              new vscode.Diagnostic(
-                new vscode.Range(wordPosition, nextWordPosition),
-                "Passive voice. Use active voice.",
-                vscode.DiagnosticSeverity.Information
-              )
-            );
-          }
-        }
-      }
-    });
+  words.slice(0, -1).forEach((word, index) => {
+    const next = words[index + 1];
+    if (
+      PASSIVE_PRE_WORDS.has(word.text) &&
+      areAdjacent(word, next) &&
+      next.text.replace(/[^a-z0-9.]/gi, "").endsWith("ed") &&
+      !NON_VERB_ED_WORDS.has(next.text.replace(/[^a-z0-9]/gi, "").toLowerCase())
+    ) {
+      diagnostics.push(
+        new vscode.Diagnostic(
+          new vscode.Range(word.range.start, next.range.end),
+          "Passive voice. Use active voice.",
+          vscode.DiagnosticSeverity.Information
+        )
+      );
+    }
   });
 
   return diagnostics;

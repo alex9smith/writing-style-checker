@@ -13,7 +13,7 @@ import {
   getQualifyingWords,
   getSuggestions,
 } from "../../style";
-import { stripInlineCode } from "../../parsing";
+import { stripInlineCode, stripLinkUrls } from "../../parsing";
 
 const SIMPLE_SENTENCE = "This is a simple sentence";
 const HARD_SENTENCE =
@@ -543,6 +543,20 @@ suite("style.ts", () => {
       });
     });
 
+    suite("for a short sentence with a long URL", () => {
+      const sentence = [
+        stripLinkUrls(
+          getLine(
+            "See [the docs](https://example.com/a/very/long/path/to/some/page) now."
+          )
+        ),
+      ];
+
+      test("does not return a diagnostic", () => {
+        assert.equal(getDifficultyWarning(sentence).length, 0);
+      });
+    });
+
     suite("for a hard sentence", () => {
       const diagnostics = getDifficultyWarning([getLine(HARD_SENTENCE)]);
 
@@ -590,6 +604,25 @@ suite("style.ts", () => {
         assert.equal(diagnostics[0].range.start.line, sentence[0].lineNumber);
         assert.equal(diagnostics[0].range.start.character, 21);
         assert.equal(diagnostics[0].range.end.character, 30);
+      });
+    });
+
+    suite("when an earlier word contains the passive words", () => {
+      const diagnostics = getPassiveLanguage([getLine("This is closed now")]);
+
+      test("the diagnostic starts at the whole word", () => {
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].range.start.character, 5);
+        assert.equal(diagnostics[0].range.end.character, 14);
+      });
+    });
+
+    suite("when inline code separates the words", () => {
+      test("returns an empty array", () => {
+        const sentence = [
+          stripInlineCode(getLine("The type is `Foo` based on that")),
+        ];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
       });
     });
 
