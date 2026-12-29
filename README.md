@@ -73,3 +73,13 @@ npm test
 Since this is a VSCode extension you can also run the tests with the built in debugger.
 
 Go to 'Run and Debug' (⇧⌘D), select 'Extension Tests', set a breakpoint and press F5 to start the debugger.
+
+### Releasing a new version
+
+Open a pull request that updates `CHANGELOG.md` and the version in `package.json` and `package-lock.json`:
+
+```bash
+npm version minor --no-git-tag-version
+```
+
+When it's merged, the [Publish workflow](.github/workflows/publish.yml) runs the tests and publishes the new version to the Marketplace. It uses [trusted publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing), so there's no access token to renew.
