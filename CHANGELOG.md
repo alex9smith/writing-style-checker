@@ -1,5 +1,17 @@
 # Change Log
 
+## 2.4.0
+
+- Check documents much faster, and wait for a pause in typing instead of checking on every keystroke
+- Only end a sentence at a `.`, `!` or `?` that's followed by whitespace or the end of the line, and ignore common abbreviations, so "3.14", "example.com", "e.g." and "..." no longer split a sentence
+- Recognize `*`, `+` and numbered lists, split list items that contain several sentences, and no longer treat a line containing " - " as a list item
+- Ignore YAML front matter, `~~~` code blocks and indented fenced code blocks
+- Flag conjunctions at the start of every sentence, not just sentences at the start of a line
+- Flag passive voice at the end of a sentence, such as "The door was closed."
+- Fix the position of passive voice warnings when an earlier word contains the same letters, such as the "is" in "This is closed"
+- Fix a false positive where a short sentence containing a long link or inline code was flagged as hard to read
+- Only flag the longest phrase when one complex phrase contains another, so "readily apparent" is no longer flagged twice
+
 ## 2.3.0
 
 - Find every occurrence of a complex word, adverb or qualifying word in a sentence, not just the first
