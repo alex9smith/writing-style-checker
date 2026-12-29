@@ -627,6 +627,24 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when passive language ends the sentence", () => {
+      test("flags it whatever the punctuation", () => {
+        [
+          "The door was closed.",
+          "The door was closed!",
+          "Was it known to be closed?",
+          "The door was closed...",
+          "(The door was closed.)",
+        ].forEach((text) => {
+          assert.equal(getPassiveLanguage([getLine(text)]).length, 1, text);
+        });
+      });
+
+      test("still ignores words that aren't verbs", () => {
+        assert.equal(getPassiveLanguage([getLine("The car is red.")]).length, 0);
+      });
+    });
+
     suite("when inline code separates the words", () => {
       test("returns an empty array", () => {
         const sentence = [
