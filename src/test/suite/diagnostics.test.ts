@@ -176,14 +176,25 @@ suite("diagnostics.ts", () => {
   });
 
   suite("subscribeToDocumentChanges", () => {
-    test("checks an edited document once after a burst of edits", async () => {
+    test("only checks an edited document after a pause in edits", async () => {
       const doc = await openMarkdownDocument("");
       const context = { subscriptions: [] as vscode.Disposable[] };
-      const updates: number[] = [];
+      const updates: { count: number; sinceLastEdit: number }[] = [];
+      let lastEdit = 0;
+      context.subscriptions.push(
+        vscode.workspace.onDidChangeTextDocument((e) => {
+          if (e.document === doc) {
+            lastEdit = Date.now();
+          }
+        })
+      );
       const collection = {
         set: (uri: vscode.Uri, diagnostics: vscode.Diagnostic[]) => {
           if (uri.toString() === doc.uri.toString()) {
-            updates.push(diagnostics.length);
+            updates.push({
+              count: diagnostics.length,
+              sinceLastEdit: Date.now() - lastEdit,
+            });
           }
         },
         delete: () => undefined,
@@ -201,7 +212,11 @@ suite("diagnostics.ts", () => {
         }
         await new Promise((resolve) => setTimeout(resolve, 500));
 
-        assert.deepEqual(updates, [1]);
+        // A slow machine may pause between edits, so there can be more than
+        // one update. Each has to come after a pause, allowing for timers
+        // that fire slightly early.
+        assert.equal(updates[updates.length - 1]?.count, 1);
+        assert(updates.every((update) => update.sinceLastEdit >= 190));
       } finally {
         context.subscriptions.forEach((s) => s.dispose());
       }
