@@ -124,12 +124,13 @@ function escapeRegExp(text: string): string {
 /**
  * Builds a single regex that matches any of the given words or phrases as a
  * whole word, ignoring case. Longer phrases come first, so they win over a
- * shorter one that starts at the same position.
+ * shorter one that starts at the same position. An apostrophe matches a
+ * straight or a curly one.
  */
 export function buildWordListRegex(words: Iterable<string>): RegExp {
   const alternatives = [...words]
     .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp);
+    .map((word) => escapeRegExp(word).replace(/'/g, "['\u2019]"));
   return new RegExp(`\\b(?:${alternatives.join("|")})\\b`, "gi");
 }
 
