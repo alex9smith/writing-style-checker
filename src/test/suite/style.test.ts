@@ -730,6 +730,55 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when the verb is irregular", () => {
+      test("flags it", () => {
+        [
+          "The file was written by the tool.",
+          "The app is built with npm.",
+          "The emails were sent.",
+        ].forEach((text) => {
+          assert.equal(getPassiveLanguage([getLine(text)]).length, 1, text);
+        });
+      });
+
+      test("does not flag adjectives that look the same", () => {
+        ["The link is broken.", "The file is gone."].forEach((text) => {
+          assert.equal(getPassiveLanguage([getLine(text)]).length, 0, text);
+        });
+      });
+    });
+
+    suite("when there's an adverb before the verb", () => {
+      test("flags the whole phrase", () => {
+        const diagnostics = getPassiveLanguage([
+          getLine("The file is automatically created."),
+        ]);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].range.start.character, 9);
+        assert.equal(diagnostics[0].range.end.character, 34);
+      });
+
+      test("flags irregular verbs too", () => {
+        const sentence = [getLine("It was recently rewritten in Go.")];
+        assert.equal(getPassiveLanguage(sentence).length, 1);
+      });
+
+      test("does not flag it without a verb after the adverb", () => {
+        ["It is really red.", "It is friendly.", "It is, sadly, closed."].forEach(
+          (text) => {
+            assert.equal(getPassiveLanguage([getLine(text)]).length, 0, text);
+          }
+        );
+      });
+
+      test("does not flag it when inline code separates the words", () => {
+        const sentence = [
+          stripInlineCode(getLine("The type is usually `Foo` based on that")),
+        ];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
+      });
+    });
+
     suite("when inline code separates the words", () => {
       test("returns an empty array", () => {
         const sentence = [
@@ -780,6 +829,11 @@ suite("style.ts", () => {
     suite("when a word after a passive pre-word ends in '-ed' but isn't a verb", () => {
       test("does not flag 'is red' as passive voice", () => {
         const sentence = [getLine("The car is red")];
+        assert.equal(getPassiveLanguage(sentence).length, 0);
+      });
+
+      test("does not flag 'is indeed' as passive voice", () => {
+        const sentence = [getLine("This is indeed a simple sentence")];
         assert.equal(getPassiveLanguage(sentence).length, 0);
       });
 

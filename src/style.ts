@@ -9,6 +9,7 @@ import {
   ADVERBS,
   COMPLEX_WORDS,
   CONJUNCTIONS,
+  IRREGULAR_PARTICIPLES,
   NON_VERB_ED_WORDS,
   PASSIVE_PRE_WORDS,
   QUALIFYING_WORDS,
@@ -182,20 +183,39 @@ function areAdjacent(word: Word, next: Word): boolean {
   return next.isFirstOnLine;
 }
 
+/** Lowercases a word and removes any punctuation around it. */
+function normalizeWord(word: Word): string {
+  return word.text.replace(/[^a-z0-9]/gi, "").toLowerCase();
+}
+
+function isPastParticiple(word: string): boolean {
+  return (
+    IRREGULAR_PARTICIPLES.has(word) ||
+    (word.endsWith("ed") && !NON_VERB_ED_WORDS.has(word))
+  );
+}
+
 export function getPassiveLanguage(sentence: Sentence): vscode.Diagnostic[] {
   const diagnostics: vscode.Diagnostic[] = [];
   const words = getWords(sentence);
 
   words.slice(0, -1).forEach((word, index) => {
-    const next = words[index + 1];
-    // Ignore punctuation, so "closed." at the end of a sentence still counts.
-    const nextWord = next.text.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    if (!PASSIVE_PRE_WORDS.has(word.text)) {
+      return;
+    }
+    let previous = word;
+    let next = words[index + 1];
+    // Skip an adverb, like "automatically" in "is automatically created".
     if (
-      PASSIVE_PRE_WORDS.has(word.text) &&
+      /^[a-z]+ly$/i.test(next.text) &&
       areAdjacent(word, next) &&
-      nextWord.endsWith("ed") &&
-      !NON_VERB_ED_WORDS.has(nextWord)
+      index + 2 < words.length
     ) {
+      previous = next;
+      next = words[index + 2];
+    }
+    // Ignore punctuation, so "closed." at the end of a sentence still counts.
+    if (areAdjacent(previous, next) && isPastParticiple(normalizeWord(next))) {
       diagnostics.push(
         new vscode.Diagnostic(
           new vscode.Range(word.range.start, next.range.end),
