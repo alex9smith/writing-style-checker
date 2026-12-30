@@ -5,6 +5,7 @@ import {
   getComplexWords,
   getConjunctionAtStart,
   getDifficultyWarning,
+  getMinimizingWords,
   getPassiveLanguage,
   getQualifyingWords,
 } from "./style";
@@ -21,6 +22,7 @@ export interface EnabledRules {
   complexWords: boolean;
   adverbs: boolean;
   qualifyingWords: boolean;
+  minimizingWords: boolean;
   conjunctionsAtStart: boolean;
 }
 
@@ -37,6 +39,7 @@ export function getEnabledRules(): EnabledRules {
     complexWords: config.get("enableComplexWords", true),
     adverbs: config.get("enableAdverbs", true),
     qualifyingWords: config.get("enableQualifyingWords", true),
+    minimizingWords: config.get("enableMinimizingWords", true),
     conjunctionsAtStart: config.get("enableConjunctionsAtStart", true),
   };
 }
@@ -66,6 +69,9 @@ export function refreshDiagnostics(
     }
     if (enabled.qualifyingWords) {
       diagnostics.push(...getQualifyingWords(sentence));
+    }
+    if (enabled.minimizingWords) {
+      diagnostics.push(...getMinimizingWords(sentence));
     }
     if (enabled.sentenceComplexity) {
       diagnostics.push(...getDifficultyWarning(sentence));

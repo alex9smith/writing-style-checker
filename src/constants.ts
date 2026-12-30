@@ -394,6 +394,15 @@ export const QUALIFYING_WORDS: Set<string> = new Set([
   "we wonder",
 ]);
 
+/** Words that make something sound easier or more obvious than it may be. */
+export const MINIMIZING_WORDS: Set<string> = new Set([
+  "clearly",
+  "easily",
+  "obviously",
+  "of course",
+  "simply",
+]);
+
 export const ADVERBS: Set<string> = new Set([
   "actually",
   "additionally",

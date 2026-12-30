@@ -10,6 +10,7 @@ import {
   COMPLEX_WORDS,
   CONJUNCTIONS,
   IRREGULAR_PARTICIPLES,
+  MINIMIZING_WORDS,
   NON_VERB_ED_WORDS,
   PASSIVE_PRE_WORDS,
   QUALIFYING_WORDS,
@@ -20,6 +21,7 @@ import {
 const COMPLEX_WORDS_REGEX = buildWordListRegex(Object.keys(COMPLEX_WORDS));
 const ADVERBS_REGEX = buildWordListRegex(ADVERBS);
 const QUALIFYING_WORDS_REGEX = buildWordListRegex(QUALIFYING_WORDS);
+const MINIMIZING_WORDS_REGEX = buildWordListRegex(MINIMIZING_WORDS);
 
 export function getFirstWordOfSentence(sentence: Sentence): string {
   return sentence[0].text.split(" ")[0];
@@ -74,6 +76,17 @@ export function getQualifyingWords(sentence: Sentence): vscode.Diagnostic[] {
       new vscode.Diagnostic(
         range,
         "Qualifier. Be bold, don't hedge.",
+        vscode.DiagnosticSeverity.Information
+      )
+  );
+}
+
+export function getMinimizingWords(sentence: Sentence): vscode.Diagnostic[] {
+  return findMatchesInSentence(sentence, MINIMIZING_WORDS_REGEX).map(
+    ({ range }) =>
+      new vscode.Diagnostic(
+        range,
+        "Minimizing. Omit it, since it may not be simple for the reader.",
         vscode.DiagnosticSeverity.Information
       )
   );

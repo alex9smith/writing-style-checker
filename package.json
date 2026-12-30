@@ -58,6 +58,11 @@
           "default": true,
           "description": "Flag hedging words and phrases that weaken a statement."
         },
+        "writingStyleChecker.enableMinimizingWords": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flag words that make something sound easier than it may be."
+        },
         "writingStyleChecker.enableConjunctionsAtStart": {
           "type": "boolean",
           "default": true,

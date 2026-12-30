@@ -9,6 +9,7 @@ import {
   getConjunctionAtStart,
   getDifficultyWarning,
   getFirstWordOfSentence,
+  getMinimizingWords,
   getPassiveLanguage,
   getQualifyingWords,
   getSuggestions,
@@ -864,6 +865,37 @@ suite("style.ts", () => {
         const diagnostics = getPassiveLanguage(sentence);
         assert.equal(diagnostics.length, 1);
       });
+    });
+  });
+
+  suite("getMinimizingWords", () => {
+    test("returns an empty array when there aren't any", () => {
+      assert.equal(getMinimizingWords([getLine(SIMPLE_SENTENCE)]).length, 0);
+    });
+
+    test("flags every minimizing word and phrase", () => {
+      const diagnostics = getMinimizingWords([
+        getLine("Of course, you can simply run it."),
+      ]);
+      assert.deepEqual(
+        diagnostics.map(({ range }) => [
+          range.start.character,
+          range.end.character,
+        ]),
+        [
+          [0, 9],
+          [19, 25],
+        ]
+      );
+      assert.equal(
+        diagnostics[0].message,
+        "Minimizing. Omit it, since it may not be simple for the reader."
+      );
+    });
+
+    test("only flags whole words", () => {
+      const sentence = [getLine("It fails uneasily and unclearly.")];
+      assert.equal(getMinimizingWords(sentence).length, 0);
     });
   });
 
