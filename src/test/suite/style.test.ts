@@ -556,6 +556,16 @@ suite("style.ts", () => {
     });
 
     suite("when a word contains a qualifying word as a substring", () => {
+      test("flags a phrase with a straight or curly apostrophe", () => {
+        ["I don't think it works.", "I don\u2019t think it works."].forEach(
+          (text) => {
+            const diagnostics = getQualifyingWords([getLine(text)]);
+            assert.equal(diagnostics.length, 1, text);
+            assert.equal(diagnostics[0].range.end.character, 13);
+          }
+        );
+      });
+
       test("does not flag 'justice' for containing 'just'", () => {
         assert.equal(
           getQualifyingWords([getLine("We seek justice for everyone")]).length,
