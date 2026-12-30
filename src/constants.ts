@@ -579,6 +579,14 @@ export const NON_VERB_ED_WORDS: Set<string> = new Set([
   "wretched",
 ]);
 
+/** Conjunctions that can also start a question. */
+export const QUESTION_WORDS: Set<string> = new Set([
+  "how",
+  "where",
+  "which",
+  "why",
+]);
+
 export const CONJUNCTIONS: Set<string> = new Set([
   "for",
   "and",

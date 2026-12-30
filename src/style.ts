@@ -13,6 +13,7 @@ import {
   NON_VERB_ED_WORDS,
   PASSIVE_PRE_WORDS,
   QUALIFYING_WORDS,
+  QUESTION_WORDS,
 } from "./constants";
 
 // Built once, since compiling a regex for every word in every sentence is slow.
@@ -229,9 +230,27 @@ export function getPassiveLanguage(sentence: Sentence): vscode.Diagnostic[] {
   return diagnostics;
 }
 
+/** Matches a question mark at the end, before any closing quotes or brackets. */
+const QUESTION_END_REGEX = /\?[!?]*["'\u201D\u2019)\]*_]*\s*$/;
+
+/**
+ * Checks whether the first word of a sentence is only a conjunction in other
+ * places, like the "For" in "For example" or the "How" in "How does it work?".
+ */
+function isOtherUseOfConjunction(sentence: Sentence, first: string): boolean {
+  const text = sentence.map((line) => line.text).join(" ");
+  return (
+    /^for\s+(?:example|instance)\b/i.test(text) ||
+    (QUESTION_WORDS.has(first.toLowerCase()) && QUESTION_END_REGEX.test(text))
+  );
+}
+
 export function getConjunctionAtStart(sentence: Sentence): vscode.Diagnostic[] {
   const first = getFirstWordOfSentence(sentence);
-  if (CONJUNCTIONS.has(first.toLowerCase())) {
+  if (
+    CONJUNCTIONS.has(first.toLowerCase()) &&
+    !isOtherUseOfConjunction(sentence, first)
+  ) {
     const range = new vscode.Range(
       new vscode.Position(
         sentence[0].lineNumber,

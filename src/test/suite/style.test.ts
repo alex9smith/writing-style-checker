@@ -858,6 +858,47 @@ suite("style.ts", () => {
   });
 
   suite("getConjunctionAtStart", () => {
+    suite("when the first word isn't used as a conjunction", () => {
+      test("does not flag 'for example' or 'for instance'", () => {
+        ["For example, run the tests.", "For instance, this one."].forEach(
+          (text) => {
+            assert.equal(getConjunctionAtStart([getLine(text)]).length, 0, text);
+          }
+        );
+      });
+
+      test("does not flag 'for example' split across two lines", () => {
+        const sentence = getLinesForDocument([
+          getLine("For"),
+          getLine("example, run the tests."),
+        ]);
+        assert.equal(getConjunctionAtStart(sentence).length, 0);
+      });
+
+      test("does not flag questions", () => {
+        [
+          "How does it work?",
+          "Why use this?",
+          "Where is the config file?",
+          "Which version do I need?",
+          "**How does it work?**",
+          "How does it work?)",
+        ].forEach((text) => {
+          assert.equal(getConjunctionAtStart([getLine(text)]).length, 0, text);
+        });
+      });
+
+      test("still flags conjunctions in other sentences", () => {
+        [
+          "For we tested it.",
+          "Which is why it failed.",
+          "But how does it work?",
+        ].forEach((text) => {
+          assert.equal(getConjunctionAtStart([getLine(text)]).length, 1, text);
+        });
+      });
+    });
+
     suite("when there isn't a conjunction at the start of the sentence", () => {
       test("returns an empty array", () => {
         const sentence = [getLine(SIMPLE_SENTENCE)];
