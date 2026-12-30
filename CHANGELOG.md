@@ -1,5 +1,15 @@
 # Change Log
 
+## 2.6.0
+
+- Flag minimizing words like "simply" and "obviously", which make something sound easier than it may be. Turn this off with the `writingStyleChecker.enableMinimizingWords` setting
+- Flag complex words whatever their ending, such as "utilizes" and "utilized", and suggest replacements with the same ending
+- Flag British spellings of complex words, such as "utilise"
+- Flag passive voice with irregular verbs, such as "was written", and with an adverb before the verb, such as "is automatically created"
+- Flag qualifying phrases typed with a curly apostrophe
+- Fix quick fixes that replaced a word with "omit", "begin or start" or "or show"
+- Fix false positives where "is indeed" was flagged as passive voice, and "For example" and questions like "How does it work?" were flagged for starting with a conjunction
+
 ## 2.5.0
 
 - Require VS Code 1.125 or later
