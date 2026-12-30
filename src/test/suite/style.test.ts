@@ -236,6 +236,42 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when a word has a different ending", () => {
+      test("suggests replacements with the same ending", () => {
+        [
+          ["It utilizes memory.", "'uses'"],
+          ["We utilised memory.", "'used'"],
+          ["Try utilizing memory.", "'using'"],
+          ["We obtained a key.", "'got'"],
+          ["They bestowed it.", "'gave', 'given' or 'awarded'"],
+          ["It complies with the rules.", "'follows'"],
+          ["Read the requirements.", "'needs' or 'rules'"],
+          ["We track purchases.", "'buys' or 'sales'"],
+        ].forEach(([text, suggestions]) => {
+          assert.deepEqual(
+            getComplexWords([getLine(text)]).map((d) => d.message),
+            [`Complex. Omit or replace with ${suggestions}.`],
+            text
+          );
+        });
+      });
+
+      test("leaves out suggestions that can't have that ending", () => {
+        assert.deepEqual(COMPLEX_WORDS["requires"], ["needs"]);
+        assert.deepEqual(COMPLEX_WORDS["accompanies"], ["goes with"]);
+        assert.deepEqual(COMPLEX_WORDS["purchased"], ["bought"]);
+      });
+
+      test("keeps the entries written out by hand", () => {
+        assert.deepEqual(COMPLEX_WORDS["require"], ["must", "need"]);
+        assert.deepEqual(COMPLEX_WORDS["impacted"], [
+          "affected",
+          "harmed",
+          "changed",
+        ]);
+      });
+    });
+
     suite("data quality fixes", () => {
       test("does not flag 'aircraft' as a complex word", () => {
         assert.equal(
