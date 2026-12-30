@@ -13,6 +13,7 @@ import {
   getQualifyingWords,
   getSuggestions,
 } from "../../style";
+import { COMPLEX_WORDS } from "../../constants";
 import { stripInlineCode, stripLinkUrls } from "../../parsing";
 
 const SIMPLE_SENTENCE = "This is a simple sentence";
@@ -213,12 +214,12 @@ suite("style.ts", () => {
         );
       });
 
-      test("suggests 'omit' for 'aforementioned', not the literal word 'remove'", () => {
+      test("suggests omitting 'aforementioned', not replacing it", () => {
         const diagnostics = getComplexWords([
           getLine("The aforementioned rules apply."),
         ]);
         assert.equal(diagnostics.length, 1);
-        assert(diagnostics[0].message.includes("'omit'"));
+        assert.equal(diagnostics[0].message, "Complex. Omit it.");
       });
 
       test("doesn't suggest the unrelated word 'tool' for 'implement'", () => {
@@ -227,6 +228,24 @@ suite("style.ts", () => {
         ]);
         assert.equal(diagnostics.length, 1);
         assert(!diagnostics[0].message.includes("'tool'"));
+      });
+
+      test("suggests 'begin' and 'start' separately for 'commence'", () => {
+        const diagnostics = getComplexWords([getLine("Work will commence.")]);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(
+          diagnostics[0].message,
+          "Complex. Omit or replace with 'begin' or 'start'."
+        );
+      });
+
+      test("only has replacements that can be used as they are", () => {
+        Object.entries(COMPLEX_WORDS).forEach(([word, suggestions]) => {
+          suggestions.forEach((suggestion) => {
+            assert.notEqual(suggestion, "omit", word);
+            assert(!/\bor\b.+|.+\bor\b/.test(suggestion), word);
+          });
+        });
       });
 
       test("matches 'in some instances' without a trailing space in the phrase", () => {

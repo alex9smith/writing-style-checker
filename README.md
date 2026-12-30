@@ -33,7 +33,7 @@ Flags passive constructions such as "the file was deleted" instead of "I deleted
 
 ### Complex words
 
-Flags long or formal words and phrases (like "utilize", "in order to" or "at this time") that have a shorter, plainer equivalent. Each one comes with a suggested replacement, like "use" or "to". Use the quick fix (💡) on a complex word to replace it with a suggestion automatically.
+Flags long or formal words and phrases (like "utilize", "in order to" or "at this time") that have a shorter, plainer equivalent. Most come with a suggested replacement, like "use" or "to". Use the quick fix (💡) on a complex word to replace it with a suggestion automatically.
 
 ### Adverbs
 

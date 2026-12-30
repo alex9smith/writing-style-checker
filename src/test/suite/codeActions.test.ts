@@ -94,6 +94,16 @@ suite("codeActions.ts", () => {
       assert.equal(actions[1].title, "Replace with 'learn'");
     });
 
+    test("doesn't offer to insert 'omit' when there's no replacement", async () => {
+      const doc = await openMarkdownDocument("The aforementioned rules apply.");
+      const diagnostics = getDiagnostics(doc).filter((d) =>
+        d.message.startsWith("Complex.")
+      );
+      assert.equal(diagnostics.length, 1);
+
+      assert.equal(provideCodeActions(doc, diagnostics).length, 0);
+    });
+
     test("matches the capitalization of the original word", async () => {
       const doc = await openMarkdownDocument("Utilize this tool wisely.");
       const diagnostics = getDiagnostics(doc).filter((d) =>
