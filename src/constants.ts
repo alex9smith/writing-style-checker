@@ -1,8 +1,6 @@
-/**
- * Complex words and phrases, with simpler replacements for each one. An empty
- * list means there's nothing to replace it with, so it should be omitted.
- */
-export const COMPLEX_WORDS: Record<string, string[]> = {
+import { inflectVerb, pluralize, VERB_FORMS } from "./inflections";
+
+const BASE_COMPLEX_WORDS: Record<string, string[]> = {
   "a number of": ["many", "some"],
   abundance: ["enough", "plenty"],
   "accede to": ["allow", "agree to"],
@@ -207,6 +205,154 @@ export const COMPLEX_WORDS: Record<string, string[]> = {
   "with the exception of": ["except for"],
   witnessed: ["saw", "seen"],
 };
+
+/** Entries in BASE_COMPLEX_WORDS that start with a verb. */
+const COMPLEX_VERBS = [
+  "accede to",
+  "accelerate",
+  "accentuate",
+  "accompany",
+  "accomplish",
+  "accrue",
+  "acquiesce",
+  "acquire",
+  "advise",
+  "aggregate",
+  "alleviate",
+  "allocate",
+  "ameliorate",
+  "anticipate",
+  "ascertain",
+  "attain",
+  "authorise",
+  "authorize",
+  "benefit from",
+  "bestow",
+  "cease",
+  "commence",
+  "comply with",
+  "consolidate",
+  "demonstrate",
+  "depart",
+  "designate",
+  "discontinue",
+  "eliminate",
+  "elucidate",
+  "employ",
+  "endeavor",
+  "endeavour",
+  "enumerate",
+  "evaluate",
+  "expedite",
+  "expend",
+  "facilitate",
+  "finalise",
+  "finalize",
+  "forfeit",
+  "formulate",
+  "implement",
+  "indicate",
+  "initiate",
+  "minimise",
+  "minimize",
+  "modify",
+  "monitor",
+  "necessitate",
+  "obligate",
+  "obtain",
+  "participate",
+  "pass away",
+  "possess",
+  "preclude",
+  "prioritise",
+  "prioritize",
+  "procure",
+  "purchase",
+  "refer back",
+  "relocate",
+  "require",
+  "reside",
+  "retain",
+  "satisfy",
+  "solicit",
+  "span across",
+  "strategise",
+  "strategize",
+  "terminate",
+  "transmit",
+  "transpire",
+  "utilise",
+  "utilize",
+  "validate",
+];
+
+/** Entries in BASE_COMPLEX_WORDS that end in a noun with a plural. */
+const COMPLEX_NOUNS = [
+  "adjustment",
+  "indication",
+  "methodology",
+  "objective",
+  "portion",
+  "proficiency",
+  "purchase",
+  "requirement",
+  "residence",
+  "time period",
+];
+
+/**
+ * Suggestions that only work for the entry itself, because they aren't the
+ * same part of speech as the rest.
+ */
+const UNINFLECTED_SUGGESTIONS: Record<string, string[]> = {
+  accompany: ["with"],
+  purchase: ["sale"],
+  require: ["must"],
+};
+
+/**
+ * Adds the other forms of each verb and noun, like "utilizes" and
+ * "requirements", with replacements in the same form.
+ */
+function addWordForms(
+  words: Record<string, string[]>
+): Record<string, string[]> {
+  const forms = new Map<string, Set<string>>();
+  const add = (word: string, suggestions: string[]) => {
+    forms.set(word, new Set([...(forms.get(word) ?? []), ...suggestions]));
+  };
+
+  COMPLEX_VERBS.forEach((verb) => {
+    const suggestions = words[verb].filter(
+      (suggestion) => !UNINFLECTED_SUGGESTIONS[verb]?.includes(suggestion)
+    );
+    VERB_FORMS.forEach((form) => {
+      inflectVerb(verb, form).forEach((word) =>
+        add(
+          word,
+          suggestions.flatMap((suggestion) => inflectVerb(suggestion, form))
+        )
+      );
+    });
+  });
+  COMPLEX_NOUNS.forEach((noun) => {
+    add(pluralize(noun), words[noun].map(pluralize));
+  });
+
+  // The entries written out by hand win over any generated ones.
+  return {
+    ...Object.fromEntries(
+      [...forms].map(([word, suggestions]) => [word, [...suggestions]])
+    ),
+    ...words,
+  };
+}
+
+/**
+ * Complex words and phrases, with simpler replacements for each one. An empty
+ * list means there's nothing to replace it with, so it should be omitted.
+ */
+export const COMPLEX_WORDS = addWordForms(BASE_COMPLEX_WORDS);
 
 export const QUALIFYING_WORDS: Set<string> = new Set([
   "i believe",
