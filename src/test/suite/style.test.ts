@@ -206,6 +206,36 @@ suite("style.ts", () => {
       });
     });
 
+    suite("when a word has British and American spellings", () => {
+      test("suggests the same replacements for both", () => {
+        [
+          ["authorise", "authorize"],
+          ["endeavour", "endeavor"],
+          ["finalise", "finalize"],
+          ["is authorised to", "is authorized to"],
+          ["minimise", "minimize"],
+          ["prioritise", "prioritize"],
+          ["strategise", "strategize"],
+          ["utilisation", "utilization"],
+          ["utilise", "utilize"],
+        ].forEach(([british, american]) => {
+          const [diagnostic, ...others] = getComplexWords([getLine(british)]);
+          assert.equal(others.length, 0, british);
+          assert.equal(diagnostic?.code, british);
+          assert.deepEqual(COMPLEX_WORDS[british], COMPLEX_WORDS[american]);
+        });
+      });
+
+      test("has a British spelling for every American one", () => {
+        Object.keys(COMPLEX_WORDS)
+          .filter((word) => /iz(?:e|ed|ation)\b/.test(word))
+          .forEach((word) => {
+            const british = word.replace(/iz(?=e|ed|ation)/, "is");
+            assert(british in COMPLEX_WORDS, british);
+          });
+      });
+    });
+
     suite("data quality fixes", () => {
       test("does not flag 'aircraft' as a complex word", () => {
         assert.equal(
