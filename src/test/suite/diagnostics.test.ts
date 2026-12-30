@@ -58,6 +58,7 @@ suite("diagnostics.ts", () => {
       assert.equal(enabled.complexWords, true);
       assert.equal(enabled.adverbs, true);
       assert.equal(enabled.qualifyingWords, true);
+      assert.equal(enabled.minimizingWords, true);
       assert.equal(enabled.conjunctionsAtStart, true);
     });
 
@@ -127,6 +128,19 @@ suite("diagnostics.ts", () => {
             (d) => d.message === "Qualifier. Be bold, don't hedge."
           )
         );
+      });
+    });
+
+    test("flags minimizing words unless the setting is disabled", async () => {
+      const doc = await openMarkdownDocument("Simply run the script.");
+      const countMinimizing = () =>
+        collectDiagnostics(doc).filter((d) =>
+          d.message.startsWith("Minimizing.")
+        ).length;
+
+      assert.equal(countMinimizing(), 1);
+      await withSetting("enableMinimizingWords", false, async () => {
+        assert.equal(countMinimizing(), 0);
       });
     });
 

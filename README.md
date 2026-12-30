@@ -12,6 +12,7 @@ It checks for:
 - Complex words
 - Adverbs
 - Qualifying words
+- Minimizing words
 - Conjunctions at the start of sentences
 
 ## Installation
@@ -43,6 +44,10 @@ Flags adverbs (like "actually", "definitely" or "instinctively"). An adverb is o
 
 Flags hedging words and phrases (like "maybe", "perhaps" or "I think") that weaken a statement. If something is true, say it plainly instead of softening it.
 
+### Minimizing words
+
+Flags words and phrases (like "simply", "obviously" or "of course") that make something sound easier than it may be. They don't help a reader who's stuck, and can put them off.
+
 ### Conjunctions at the start of sentences
 
 Flags sentences that start with a conjunction (like "and", "but" or "because"). Starting a sentence this way is a common sign that it should be joined to the sentence before it, or restructured.
@@ -58,6 +63,7 @@ Every rule can be turned off individually in your VS Code settings, under the `w
 | `writingStyleChecker.enableComplexWords` | `true` | Complex words |
 | `writingStyleChecker.enableAdverbs` | `true` | Adverbs |
 | `writingStyleChecker.enableQualifyingWords` | `true` | Qualifying words |
+| `writingStyleChecker.enableMinimizingWords` | `true` | Minimizing words |
 | `writingStyleChecker.enableConjunctionsAtStart` | `true` | Conjunctions at the start of sentences |
 
 ## Developing the extension
