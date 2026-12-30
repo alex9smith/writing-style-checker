@@ -38,9 +38,12 @@ export function getComplexWords(sentence: Sentence): vscode.Diagnostic[] {
     ({ text, range }) => {
       // Every key in COMPLEX_WORDS is lowercase.
       const word = text.toLowerCase();
+      const suggestions = COMPLEX_WORDS[word];
       const diagnostic = new vscode.Diagnostic(
         range,
-        `Complex. Omit or replace with ${getSuggestions(COMPLEX_WORDS[word])}.`,
+        suggestions.length === 0
+          ? "Complex. Omit it."
+          : `Complex. Omit or replace with ${getSuggestions(suggestions)}.`,
         vscode.DiagnosticSeverity.Information
       );
       // Record which dictionary entry matched so a code action can look up
